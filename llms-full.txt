@@ -1,0 +1,590 @@
+# Wolf Games – Tam Oyun Kataloğu ve SSS
+
+Wolf Games (https://wolfgames.games), Türkiye ve Türkçe konuşan oyuncular için tasarlanmış ücretsiz bir tarayıcı oyun platformudur. Tüm 71 oyun HTML5 tabanlıdır ve tarayıcıda doğrudan çalışır.
+
+## Sıkça Sorulan Sorular
+
+### Wolf Games oyunları ücretsiz mi?
+Evet. Wolf Games'teki 71 tarayıcı oyununun tamamı tamamen ücretsizdir; herhangi bir abonelik veya oyun içi satın alma gerekmez.
+
+### Oyunları oynamak için indirme veya üyelik gerekiyor mu?
+Hayır. Hiçbir dosya indirmenize veya hesap açmanıza gerek kalmadan doğrudan tarayıcınızda anında oynayabilirsiniz.
+
+### Wolf Games mobil cihazlarda çalışır mı?
+Evet. Oyunların büyük çoğunluğu telefon ve tabletlerde dokunmatik kontrollerle çalışır; yatay ekran gerektiren oyunlarda ekranı yan çevirmeniz yeterlidir.
+
+### İki kişilik oyunlar var mı?
+Evet. 13 adet 2 kişilik oyun aynı cihazda arkadaşınızla birlikte oynanabilir (örneğin Satranç, Tavla, Mangala, Hava Hokeyi, Tank Çarpışması ve Dört Bağla).
+
+### Oyun içinden menüye nasıl dönülür?
+Bilgisayarda ESC tuşuna basarak veya ekranın üst kısmındaki MENÜ butonuna tıklayarak ana menüye anında dönebilirsiniz.
+
+## Tüm Oyunlar (Detaylı Liste)
+
+### 1. Son Sığınak
+- URL: https://wolfgames.games/games/sinak.html
+- Kategoriler: Aksiyon, 2 Kişilik
+- Platform: Mobil ve Masaüstü (Yatay ekran)
+- Ücret: Ücretsiz
+- Açıklama: Zombi kıyametinde hayatta kal. Tek oyunculu, iki kişilik mod ve kostüm dolabı seni bekliyor.
+- Anahtar Kelimeler: zombi kiyamet hayatta kal savas
+
+### 2. Bom Bom Futbol
+- URL: https://wolfgames.games/games/futbol.html
+- Kategoriler: Spor, Aksiyon
+- Platform: Sadece Masaüstü
+- Ücret: Ücretsiz
+- Açıklama: Koca kafalı oyuncularla futbol. Ligini ve takımını seç, kariyerine başla.
+- Anahtar Kelimeler: futbol mac lig kafa takim
+
+### 3. Yılan Snake
+- URL: https://wolfgames.games/games/yilan.html
+- Kategoriler: Arcade, Bulmaca
+- Platform: Mobil ve Masaüstü
+- Ücret: Ücretsiz
+- Açıklama: Elmaları ye, uzadıkça hızlan. Bal, böğürtlen ve yaban mersiniyle seviye atla.
+- Anahtar Kelimeler: snake yilan elma
+
+### 4. Coin Patron
+- URL: https://wolfgames.games/games/patron.html
+- Kategoriler: Simülasyon, Strateji
+- Platform: Mobil ve Masaüstü
+- Ücret: Ücretsiz
+- Açıklama: Hareket eden altına tıkla, para kazan, işletmeler kur ve kazı kazan ile şansını dene.
+- Anahtar Kelimeler: pixel coin tiklama para isletme kazi kazan clicker patron
+
+### 5. Labirent 99
+- URL: https://wolfgames.games/games/labirent.html
+- Kategoriler: Bulmaca, Aksiyon
+- Platform: Mobil ve Masaüstü
+- Ücret: Ücretsiz
+- Açıklama: Anahtarları topla, hayaletlerden kaç ve kapıya ulaş. 99 bölümde labirentten çıkmayı dene.
+- Anahtar Kelimeler: labirent maze anahtar hayalet kapi bulmaca
+
+### 6. Lav Kaçışı
+- URL: https://wolfgames.games/games/lav.html
+- Kategoriler: Arcade, Aksiyon
+- Platform: Mobil ve Masaüstü
+- Ücret: Ücretsiz
+- Açıklama: Yükselen lavdan kaç, platformlara zıpla, altın topla ve kostümler aç.
+- Anahtar Kelimeler: lav lava kacis zipla platform kostum altin
+
+### 7. Gececil
+- URL: https://wolfgames.games/games/kedi.html
+- Kategoriler: Arcade, Aksiyon
+- Platform: Mobil ve Masaüstü (Yatay ekran)
+- Ücret: Ücretsiz
+- Açıklama: Çatıdan çatıya atla, balık topla, kargalardan kaç. Topladığın balıkla kostüm dolabından kostüm al.
+- Anahtar Kelimeler: kedi gece cati balik karga kostum atla
+
+### 8. Tank Çarpışması
+- URL: https://wolfgames.games/games/tank.html
+- Kategoriler: Aksiyon, 2 Kişilik
+- Platform: Sadece Masaüstü
+- Ücret: Ücretsiz
+- Açıklama: Orman arenasında tankınla düşman tanka karşı savaş. Siperlerin ardına saklan, nişan al ve ateş et.
+- Anahtar Kelimeler: tank savas retro orman arena bot ates nisan
+
+### 9. Kökler ve Su
+- URL: https://wolfgames.games/games/kok.html
+- Kategoriler: Bulmaca, Strateji
+- Platform: Mobil ve Masaüstü
+- Ücret: Ücretsiz
+- Açıklama: Ağacın köklerini toprağın altında yönlendir, suları sırayla bul. Kayalara, kuru kile ve asitli toprağa dikkat et.
+- Anahtar Kelimeler: kok koku kokler su agac toprak bulmaca kaya nem
+
+### 10. YANKI Zindan
+- URL: https://wolfgames.games/games/yanki.html
+- Kategoriler: Bulmaca, Strateji
+- Platform: Mobil ve Masaüstü (Yatay ekran)
+- Ücret: Ücretsiz
+- Açıklama: Geçmiş hareketlerinin yankısıyla iş birliği yap. Yankını bırak, kapıları aç ve zindandan çık.
+- Anahtar Kelimeler: yanki yanki zindan yanki zaman dongusu kapi bulmaca
+
+### 11. Fener
+- URL: https://wolfgames.games/games/fener.html
+- Kategoriler: Strateji, Simülasyon
+- Platform: Mobil ve Masaüstü (Yatay ekran)
+- Ücret: Ücretsiz
+- Açıklama: Fener bekçisi ol. Işığını doğru yöne çevir, gemileri kayalardan uzak tut ve kazazedeleri kurtar.
+- Anahtar Kelimeler: fener isik gemi deniz kurtar kaza
+
+### 12. Orman Nöbeti
+- URL: https://wolfgames.games/games/orman.html
+- Kategoriler: Strateji, Simülasyon
+- Platform: Mobil ve Masaüstü (Yatay ekran)
+- Ücret: Ücretsiz
+- Açıklama: Ormanı yangından koru. Gölden su al, alevlerin üstüne dök ve yangını söndür.
+- Anahtar Kelimeler: orman nobet yangin su sondur ates gol agac
+
+### 13. Köprü Ustası
+- URL: https://wolfgames.games/games/kopru.html
+- Kategoriler: Bulmaca, Simülasyon
+- Platform: Mobil ve Masaüstü (Yatay ekran)
+- Ücret: Ücretsiz
+- Açıklama: Tahta, demir, bakır ve iple köprü kur. Yükü taşıyıp taşımadığını test et.
+- Anahtar Kelimeler: kopru usta koprusu insaat tahta demir bakir ip test bulmaca
+
+### 14. Taktik Savaş
+- URL: https://wolfgames.games/games/taktik.html
+- Kategoriler: Aksiyon, 2 Kişilik
+- Platform: Sadece Masaüstü
+- Ücret: Ücretsiz
+- Açıklama: İki kişilik ya da bota karşı gün batımı çatışması. Silah kasalarını topla, siperleri yık, 3 raund kazan.
+- Anahtar Kelimeler: taktik savas tactical warfare silah bot cephane kostum cati 2 kisilik
+
+### 15. Fırın Ustası
+- URL: https://wolfgames.games/games/firin.html
+- Kategoriler: Simülasyon, Strateji
+- Platform: Mobil ve Masaüstü (Yatay ekran)
+- Ücret: Ücretsiz
+- Açıklama: Mahalle fırınında simit, ekmek ve poğaça pişir. Müşterileri bekletme, fırını geliştir.
+- Anahtar Kelimeler: firin usta ekmek simit pogaca musteri pisir isletme
+
+### 16. Balon Yolu
+- URL: https://wolfgames.games/games/balon.html
+- Kategoriler: Simülasyon, Arcade
+- Platform: Mobil ve Masaüstü (Yatay ekran)
+- Ücret: Ücretsiz
+- Açıklama: Sıcak hava balonuyla doğru rüzgâr katmanını bul, yakıt tüplerini topla ve kaya kulelerine çarpmadan uzağa git.
+- Anahtar Kelimeler: balon yolu ruzgar yakit sicak hava kule mesafe
+
+### 17. Blok Kırıcı
+- URL: https://wolfgames.games/games/blok.html
+- Kategoriler: Arcade, Aksiyon
+- Platform: Mobil ve Masaüstü
+- Ücret: Ücretsiz
+- Açıklama: Raketle topu sektir, renkli blokları kır, güçlendirmeleri topla ve seviyeleri geç.
+- Anahtar Kelimeler: blok kirici breakout tugla top raket seviye
+
+### 18. Zirve
+- URL: https://wolfgames.games/games/zirve.html
+- Kategoriler: Spor, Arcade
+- Platform: Sadece Masaüstü
+- Ücret: Ücretsiz
+- Açıklama: Kayalık duvara tırman. Tutamaklara asıl, tebeşirle güç topla, düşen taşlardan kaç ve olabildiğince yüksel.
+- Anahtar Kelimeler: zirve tirmanis dag kaya tutamak tebesir yukselik
+
+### 19. Roket Kaçışı
+- URL: https://wolfgames.games/games/roket.html
+- Kategoriler: Arcade, Aksiyon
+- Platform: Mobil ve Masaüstü
+- Ücret: Ücretsiz
+- Açıklama: Roketi uçur, asteroit sütunlarının arasındaki boşluklardan geç. Hızlandıkça zorlaşır, en iyi skorunu geç.
+- Anahtar Kelimeler: roket kacis uzay asteroit gezegen ucus skor
+
+### 20. Vadi Golf
+- URL: https://wolfgames.games/games/golf.html
+- Kategoriler: Spor, Bulmaca
+- Platform: Mobil ve Masaüstü (Yatay ekran)
+- Ücret: Ücretsiz
+- Açıklama: Topu geri çek ve fırlat. Dereler, dağlar, değirmenler ve kum tuzaklarını aşıp deliğe sok. 99 bölüm.
+- Anahtar Kelimeler: vadi golf minigolf top delik bolum dere degirmen kum
+
+### 21. Ahşap XOX
+- URL: https://wolfgames.games/games/xox.html
+- Kategoriler: Strateji, 2 Kişilik
+- Platform: Mobil ve Masaüstü
+- Ücret: Ücretsiz
+- Açıklama: Ahşap tahtada klasik XOX. Bota karşı üç zorlukta ya da iki kişi aynı ekranda oyna.
+- Anahtar Kelimeler: xox tic tac toe ahsap tahta bot iki kisilik
+
+### 22. Hoop Shot
+- URL: https://wolfgames.games/games/hoop.html
+- Kategoriler: Spor, Arcade
+- Platform: Mobil ve Masaüstü
+- Ücret: Ücretsiz
+- Açıklama: Topu aşağı çekip bırak, 60 saniyede olabildiğince çok basket at. Art arda isabetle seriyi büyüt, rekor kır.
+- Anahtar Kelimeler: basket basketbol hoop shot pota top atis seri rekor
+
+### 23. Sonsuz Sudoku
+- URL: https://wolfgames.games/games/sudoku.html
+- Kategoriler: Bulmaca, Arcade
+- Platform: Mobil ve Masaüstü
+- Ücret: Ücretsiz
+- Açıklama: Kareli kağıt üzerinde sınırsız sudoku. Dört zorluk seviyesi, ipucu ve kontrol seçenekleri seni bekliyor.
+- Anahtar Kelimeler: sudoku sayi bulmaca kareli kagit zeka mantik
+
+### 24. Mayın Tarlası
+- URL: https://wolfgames.games/games/mayin.html
+- Kategoriler: Bulmaca, Strateji
+- Platform: Mobil ve Masaüstü
+- Ücret: Ücretsiz
+- Açıklama: Mayınlara basmadan kareleri aç. Kolay, orta ve zor modlar, bayrak koyma ve en iyi süre kaydı seni bekliyor.
+- Anahtar Kelimeler: mayin tarlasi minesweeper bayrak kare mantik zeka
+
+### 25. Hava Hokeyi
+- URL: https://wolfgames.games/games/hava.html
+- Kategoriler: Spor, 2 Kişilik
+- Platform: Sadece Masaüstü
+- Ücret: Ücretsiz
+- Açıklama: Puck'ı rakibin kalesine sok. Botla ya da iki kişi aynı ekranda oyna, ilk 7 golü atan kazanır. Kostüm dolabı da var.
+- Anahtar Kelimeler: hava hokeyi air hockey puck bot iki kisilik gol kostum
+
+### 26. Hafıza Kartı
+- URL: https://wolfgames.games/games/hafiza.html
+- Kategoriler: Bulmaca, 2 Kişilik
+- Platform: Mobil ve Masaüstü
+- Ücret: Ücretsiz
+- Açıklama: Kartları eşleştir, hafızanı test et. Zorluk seviyeni seç ve en az hamlede bitir.
+- Anahtar Kelimeler: hafiza kart eslestir eslesme bulmaca zeka zorluk hamle
+
+### 27. Gece Kulübü Flipper
+- URL: https://wolfgames.games/games/flipper.html
+- Kategoriler: Arcade, Spor
+- Platform: Mobil ve Masaüstü
+- Ücret: Ücretsiz
+- Açıklama: Zıpkını çek, topu fırlat. Bumper'lara vur, bonus kapılarını aç, gece kulübünde rekor kır.
+- Anahtar Kelimeler: flipper pinball gece kulubu bumper top bonus disko rekor
+
+### 28. Retro Blok
+- URL: https://wolfgames.games/games/retro.html
+- Kategoriler: Arcade, Bulmaca
+- Platform: Mobil ve Masaüstü
+- Ücret: Ücretsiz
+- Açıklama: Düşen blokları döndür, satırları doldur ve temizle. Hızlandıkça zorlaşır, rekorunu geç.
+- Anahtar Kelimeler: retro blok tetris dusen bloklar satir tetromino bulmaca arcade
+
+### 29. Sayı Avı 2048
+- URL: https://wolfgames.games/games/sayi.html
+- Kategoriler: Bulmaca, Arcade
+- Platform: Mobil ve Masaüstü
+- Ücret: Ücretsiz
+- Açıklama: Aynı sayıları kaydırıp birleştir, 2048’e ulaş. Geri alma ve rekor takibi var.
+- Anahtar Kelimeler: sayi avi 2048 sayilar birlestir kaydir bulmaca rakam
+
+### 30. Kazı Kazan
+- URL: https://wolfgames.games/games/kazi.html
+- Kategoriler: Arcade, Simülasyon
+- Platform: Mobil ve Masaüstü
+- Ücret: Ücretsiz
+- Açıklama: Bilet al, gümüşü kazı, aynı sembolden 3 tane bul ve ödülü kap.
+- Anahtar Kelimeler: kazi kazan bilet sans sembol odul para piyango
+
+### 31. Yıldız Savunması
+- URL: https://wolfgames.games/games/yildiz.html
+- Kategoriler: Arcade, Aksiyon
+- Platform: Mobil ve Masaüstü
+- Ücret: Ücretsiz
+- Açıklama: Uzaylı istilacıları vur, dalgaları geç, UFO'yu yakala. Dokunmatik ve klavye destekli.
+- Anahtar Kelimeler: yildiz savunmasi uzay istilaci invaders uzayli gemi ates arcade ufo
+
+### 32. Dört Bağla
+- URL: https://wolfgames.games/games/dort.html
+- Kategoriler: Bulmaca, Strateji, 2 Kişilik
+- Platform: Mobil ve Masaüstü
+- Ücret: Ücretsiz
+- Açıklama: Diskleri düşür, yan yana dört tane diz. Zeki bota karşı oyna ya da arkadaşınla yarış.
+- Anahtar Kelimeler: dort bagla connect four 4 disk strateji bot arkadas iki kisilik
+
+### 33. Meyve Dilimi
+- URL: https://wolfgames.games/games/meyve.html
+- Kategoriler: Arcade, Aksiyon
+- Platform: Mobil ve Masaüstü
+- Ücret: Ücretsiz
+- Açıklama: Havaya fırlayan meyveleri parmağınla kes, bombalardan kaç, kombolarla puanı katla.
+- Anahtar Kelimeler: meyve dilimi kes fruit ninja bomba kombo refleks arcade dokunmatik
+
+### 34. Zombi Kenti
+- URL: https://wolfgames.games/games/ka-zombi-kenti.html
+- Kategoriler: Aksiyon
+- Platform: Mobil ve Masaüstü
+- Ücret: Ücretsiz
+- Açıklama: Zombilerden kaç, hayatta kalanları kurtar, şehrini kur; silahını ve kıyafetini yükselt.
+- Anahtar Kelimeler: zombi kenti aksiyon
+
+### 35. Ninja Koşusu
+- URL: https://wolfgames.games/games/ka-ninja-kosusu.html
+- Kategoriler: Aksiyon
+- Platform: Mobil ve Masaüstü
+- Ücret: Ücretsiz
+- Açıklama: Çatıdan çatıya zıpla, engellerin altından kay, gölge ninjalarını shurikenle durdur.
+- Anahtar Kelimeler: ninja kosusu aksiyon
+
+### 36. Renk Hafızası
+- URL: https://wolfgames.games/games/ka-renk-hafizasi.html
+- Kategoriler: Bulmaca
+- Platform: Mobil ve Masaüstü
+- Ücret: Ücretsiz
+- Açıklama: Renkler sırayla yanar; sırayı aklında tut ve tekrarla! Her turda bir renk eklenir. Klasik, Hızlı ve Ters modlar.
+- Anahtar Kelimeler: renk hafizasi bulmaca
+
+### 37. Dart
+- URL: https://wolfgames.games/games/ka-dart.html
+- Kategoriler: Spor
+- Platform: Mobil ve Masaüstü
+- Ücret: Ücretsiz
+- Açıklama: Titreyen nişangâhı basılı tutup sabitle, bırakınca ok fırlasın! 10 turda yüksek skor ya da 301 bilgisayara karşı.
+- Anahtar Kelimeler: dart spor
+
+### 38. Mangala
+- URL: https://wolfgames.games/games/ka-mangala.html
+- Kategoriler: Strateji, 2 Kişilik
+- Platform: Mobil ve Masaüstü (Yatay ekran)
+- Ücret: Ücretsiz
+- Açıklama: Geleneksel Türk zekâ oyunu: taşları dağıt, hazineye düşürüp tekrar oyna, çift yapıp kap! Bilgisayara karşı ya da iki kişi.
+- Anahtar Kelimeler: mangala strateji
+
+### 39. Galaksi Savunması
+- URL: https://wolfgames.games/games/ka-galaksi-savunmasi.html
+- Kategoriler: Aksiyon
+- Platform: Mobil ve Masaüstü
+- Ücret: Ücretsiz
+- Açıklama: Gemini sürükle, otomatik ateşle uzaylı filolarını durdur! Dalış yapan düşmanlar, güçlendirmeler ve dev ana gemi.
+- Anahtar Kelimeler: galaksi savunmasi aksiyon
+
+### 40. Matematik Yarışı
+- URL: https://wolfgames.games/games/ka-matematik-yarisi.html
+- Kategoriler: Bulmaca
+- Platform: Mobil ve Masaüstü
+- Ücret: Ücretsiz
+- Açıklama: 60 saniyede en çok işlemi çöz, roketini uzaya fırlat! Dört işlem, üç sınıf seviyesi ve seri bonusları.
+- Anahtar Kelimeler: matematik yarisi bulmaca
+
+### 41. Kule Kur
+- URL: https://wolfgames.games/games/ka-kule-kur.html
+- Kategoriler: Arcade
+- Platform: Mobil ve Masaüstü
+- Ücret: Ücretsiz
+- Açıklama: Kayan bloğu tam zamanında bırak, kuleni göklere yükselt! Taşan kısım kesilir, tam isabetler bloğu büyütür.
+- Anahtar Kelimeler: kule kur arcade
+
+### 42. Langırt Makinesi
+- URL: https://wolfgames.games/games/ka-langirt-makinesi.html
+- Kategoriler: Arcade
+- Platform: Mobil ve Masaüstü
+- Ücret: Ücretsiz
+- Açıklama: Klasik pinball: yayı ger, topu fırlat, paletlerle düşürme! Tamponlar, sapanlar, ışıklı şeritler ve çarpanlar.
+- Anahtar Kelimeler: langirt makinesi arcade
+
+### 43. Kafa Topu
+- URL: https://wolfgames.games/games/ka-kafa-topu.html
+- Kategoriler: Spor, 2 Kişilik
+- Platform: Mobil ve Masaüstü (Yatay ekran)
+- Ücret: Ücretsiz
+- Açıklama: Koca kafalı futbolcunla zıpla, kafa vur, şut çek! 90 saniyelik 1’e 1 maç; bilgisayara karşı ya da iki kişi.
+- Anahtar Kelimeler: kafa topu spor
+
+### 44. Tavla
+- URL: https://wolfgames.games/games/ka-tavla.html
+- Kategoriler: Strateji, 2 Kişilik
+- Platform: Mobil ve Masaüstü (Yatay ekran)
+- Ücret: Ücretsiz
+- Açıklama: Klasik tavla: zar at, pullarını eve topla ve çıkar. Kırma, kapı ve mars kuralları; bilgisayara karşı ya da iki kişi.
+- Anahtar Kelimeler: tavla strateji
+
+### 45. Burger Ustası
+- URL: https://wolfgames.games/games/ka-burger-ustasi.html
+- Kategoriler: Strateji
+- Platform: Mobil ve Masaüstü (Yatay ekran)
+- Ücret: Ücretsiz
+- Açıklama: Siparişe bak, köfteyi ızgarada pişir, malzemeleri doğru sırayla diz ve servis et. Günlük hedefe ulaş!
+- Anahtar Kelimeler: burger ustasi strateji
+
+### 46. Balık Avı
+- URL: https://wolfgames.games/games/ka-balik-avi.html
+- Kategoriler: Arcade
+- Platform: Mobil ve Masaüstü (Yatay ekran)
+- Ücret: Ücretsiz
+- Açıklama: Oltayı indir, balıkları yakala. Derindekiler daha değerli, altın balık çok nadir; çöplerden ve köpekbalığından uzak dur.
+- Anahtar Kelimeler: balik avi arcade
+
+### 47. Satranç
+- URL: https://wolfgames.games/games/ka-satranc.html
+- Kategoriler: Strateji, 2 Kişilik
+- Platform: Mobil ve Masaüstü
+- Ücret: Ücretsiz
+- Açıklama: Bilgisayara karşı üç zorlukta ya da iki kişi satranç. Rok, geçerken alma, terfi; hamleler gösterilir, geri alınabilir.
+- Anahtar Kelimeler: satranc strateji
+
+### 48. Piyano Tuşları
+- URL: https://wolfgames.games/games/ka-piyano-tuslari.html
+- Kategoriler: Arcade
+- Platform: Mobil ve Masaüstü
+- Ücret: Ücretsiz
+- Açıklama: Siyah tuşlara sırayla dokun, melodi çalsın. Beyaza basma, tuş kaçırma; her turda hızlanır.
+- Anahtar Kelimeler: piyano tuslari arcade
+
+### 49. Kelimle
+- URL: https://wolfgames.games/games/ka-kelimle.html
+- Kategoriler: Bulmaca
+- Platform: Mobil ve Masaüstü
+- Ücret: Ücretsiz
+- Açıklama: 5 harfli gizli Türkçe kelimeyi 6 denemede bul. Günün kelimesi ya da serbest oyun.
+- Anahtar Kelimeler: kelimle bulmaca
+
+### 50. Bilardo
+- URL: https://wolfgames.games/games/ka-bilardo.html
+- Kategoriler: Spor, 2 Kişilik
+- Platform: Mobil ve Masaüstü (Yatay ekran)
+- Ücret: Ücretsiz
+- Açıklama: 8 top bilardo: düz ya da çizgili toplarını cebe sok, en son siyah 8’i at. Bilgisayara karşı ya da iki kişi.
+- Anahtar Kelimeler: bilardo spor
+
+### 51. Solitaire
+- URL: https://wolfgames.games/games/ka-solitaire.html
+- Kategoriler: Strateji
+- Platform: Mobil ve Masaüstü
+- Ücret: Ücretsiz
+- Açıklama: Klasik Klondike. Kartları sürükle ya da dokun; dört türü As’tan Papaz’a topla. Geri alma ve otomatik bitirme var.
+- Anahtar Kelimeler: solitaire strateji
+
+### 52. Boru Ustası
+- URL: https://wolfgames.games/games/ka-boru-ustasi.html
+- Kategoriler: Bulmaca
+- Platform: Mobil ve Masaüstü
+- Ücret: Ücretsiz
+- Açıklama: Boruları çevir, depodan çıkan suyu bütün çiçeklere ulaştır. Her bölümde tahta büyür.
+- Anahtar Kelimeler: boru ustasi bulmaca
+
+### 53. Zıpzıp Macera
+- URL: https://wolfgames.games/games/ka-zipzip-macera.html
+- Kategoriler: Aksiyon
+- Platform: Mobil ve Masaüstü (Yatay ekran)
+- Ücret: Ücretsiz
+- Açıklama: Koş, zıpla, düşmanların üstüne bas, altınları topla ve bayrağa ulaş. 4 bölümlü platform macerası.
+- Anahtar Kelimeler: zipzip macera aksiyon
+
+### 54. Kelime Avı
+- URL: https://wolfgames.games/games/ka-kelime-avi.html
+- Kategoriler: Bulmaca
+- Platform: Mobil ve Masaüstü
+- Ücret: Ücretsiz
+- Açıklama: Harf tablosunda saklanan Türkçe kelimeleri bul: hayvanlar, meyveler, uzay, meslekler ve daha fazlası.
+- Anahtar Kelimeler: kelime avi bulmaca
+
+### 55. Göktaşı Avcısı
+- URL: https://wolfgames.games/games/ka-goktasi-avcisi.html
+- Kategoriler: Aksiyon
+- Platform: Mobil ve Masaüstü (Yatay ekran)
+- Ücret: Ücretsiz
+- Açıklama: Uzay gemini döndür, ilerle ve ateş et. Göktaşları parçalanır; kalkan ve çift lazer topla, dalgaları temizle.
+- Anahtar Kelimeler: goktasi avcisi aksiyon
+
+### 56. Masa Tenisi
+- URL: https://wolfgames.games/games/ka-masa-tenisi.html
+- Kategoriler: Spor, 2 Kişilik
+- Platform: Mobil ve Masaüstü (Yatay ekran)
+- Ücret: Ücretsiz
+- Açıklama: Raketini oynat, topu karşıya gönder. Bilgisayara karşı üç zorluk ya da aynı ekranda iki kişi; 11 sayıya ilk ulaşan kazanır.
+- Anahtar Kelimeler: masa tenisi spor
+
+### 57. Baloncuk Atıcı
+- URL: https://wolfgames.games/games/ka-baloncuk-atici.html
+- Kategoriler: Arcade
+- Platform: Mobil ve Masaüstü
+- Ücret: Ücretsiz
+- Açıklama: Nişan al, at, aynı renkten üç baloncuğu birleştir ve patlat. Askıda kalanlar düşer, bonus kazandırır.
+- Anahtar Kelimeler: baloncuk atici arcade
+
+### 58. Bowling
+- URL: https://wolfgames.games/games/ka-bowling.html
+- Kategoriler: Spor
+- Platform: Mobil ve Masaüstü
+- Ücret: Ücretsiz
+- Açıklama: Topu yerleştir, nişan al ve fırlat. 10 karelik gerçek bowling puanlaması: strike, spare ve 300 puanlık mükemmel oyun.
+- Anahtar Kelimeler: bowling spor
+
+### 59. Karşıya Geç
+- URL: https://wolfgames.games/games/ka-karsiya-gec.html
+- Kategoriler: Arcade
+- Platform: Mobil ve Masaüstü
+- Ücret: Ücretsiz
+- Açıklama: Civcivi yollardan, nehirlerden ve tren raylarından geçir. Arabalara çarpma, kütüklerden düşme, geride kalma!
+- Anahtar Kelimeler: karsiya gec arcade
+
+### 60. Meyve Eşle
+- URL: https://wolfgames.games/games/ka-meyve-esle.html
+- Kategoriler: Bulmaca
+- Platform: Mobil ve Masaüstü
+- Ücret: Ücretsiz
+- Açıklama: Yan yana iki meyveyi yer değiştir, üçünü eşle. Şeritli meyveler ve gökkuşağı topuyla hamlen bitmeden hedefe ulaş.
+- Anahtar Kelimeler: meyve esle bulmaca
+
+### 61. Mini Golf
+- URL: https://wolfgames.games/games/ka-mini-golf.html
+- Kategoriler: Spor
+- Platform: Mobil ve Masaüstü (Yatay ekran)
+- Ücret: Ücretsiz
+- Açıklama: 9 delikli parkur: duvarlar, kum, su, dönen pervaneler ve kayan bloklar. En az vuruşla deliğe sok.
+- Anahtar Kelimeler: mini golf spor
+
+### 62. Labirent Kaçışı
+- URL: https://wolfgames.games/games/ka-labirent-kacisi.html
+- Kategoriler: Arcade
+- Platform: Mobil ve Masaüstü
+- Ücret: Ücretsiz
+- Açıklama: Kumbara labirentte bütün altınları toplamalı. Hırsızlara yakalanma; büyük altını alınca hırsızlar korkar, sıra sende!
+- Anahtar Kelimeler: labirent kacisi arcade
+
+### 63. Okçu
+- URL: https://wolfgames.games/games/ka-okcu.html
+- Kategoriler: Spor
+- Platform: Mobil ve Masaüstü (Yatay ekran)
+- Ücret: Ücretsiz
+- Açıklama: Yayı ger, rüzgarı hesapla, hedefin tam ortasını vur. 5 tur, her turda 3 ok; hedef uzaklaşır, sonra hareket etmeye başlar.
+- Anahtar Kelimeler: okcu spor
+
+### 64. Ralli
+- URL: https://wolfgames.games/games/ka-ralli.html
+- Kategoriler: Spor
+- Platform: Mobil ve Masaüstü
+- Ücret: Ücretsiz
+- Açıklama: Kuşbakışı araba yarışı: drift at, üç rakibi geç, üç turu ilk sırada bitir.
+- Anahtar Kelimeler: ralli spor
+
+### 65. Dama
+- URL: https://wolfgames.games/games/ka-dama.html
+- Kategoriler: Strateji
+- Platform: Mobil ve Masaüstü
+- Ücret: Ücretsiz
+- Açıklama: Türk daması: ileri ve yana git, almak zorunlu, son sıraya varan taş dama olur.
+- Anahtar Kelimeler: dama strateji
+
+### 66. Basket Atışı
+- URL: https://wolfgames.games/games/ka-basket-atisi.html
+- Kategoriler: Spor
+- Platform: Mobil ve Masaüstü
+- Ücret: Ücretsiz
+- Açıklama: Topu çekip bırak, potaya at; 60 saniyede en çok sayıyı topla.
+- Anahtar Kelimeler: basket atisi spor
+
+### 67. Uzay Kalkanı
+- URL: https://wolfgames.games/games/ka-uzay-kalkani.html
+- Kategoriler: Aksiyon
+- Platform: Mobil ve Masaüstü
+- Ücret: Ücretsiz
+- Açıklama: Dalga dalga gelen uzaylılara karşı gemini koru; silahını güçlendir, ana gemiyi yen.
+- Anahtar Kelimeler: uzay kalkani aksiyon
+
+### 68. Uçan Kuş
+- URL: https://wolfgames.games/games/ka-ucan-kus.html
+- Kategoriler: Arcade
+- Platform: Mobil ve Masaüstü
+- Ücret: Ücretsiz
+- Açıklama: Tek tuşla kanat çırp, borulara çarpmadan geç; madalyaları topla.
+- Anahtar Kelimeler: ucan kus arcade
+
+### 69. Kule Savunma
+- URL: https://wolfgames.games/games/ka-kule-savunma.html
+- Kategoriler: Strateji
+- Platform: Mobil ve Masaüstü (Yatay ekran)
+- Ücret: Ücretsiz
+- Açıklama: Zombi dalgalarına karşı okçu, topçu, buz ve şimşek kuleleri diz; 20 dalgayı atlat.
+- Anahtar Kelimeler: kule savunma strateji
+
+### 70. Penaltı Kralı
+- URL: https://wolfgames.games/games/ka-penalti-krali.html
+- Kategoriler: Spor
+- Platform: Mobil ve Masaüstü (Yatay ekran)
+- Ücret: Ücretsiz
+- Açıklama: Nişan al, gücü ayarla, kaleciyi kandır; sonra kaleye geç ve kurtar.
+- Anahtar Kelimeler: penalti krali spor
+
+### 71. Balon Patlat
+- URL: https://wolfgames.games/games/ka-balon-patlat.html
+- Kategoriler: Arcade
+- Platform: Mobil ve Masaüstü
+- Ücret: Ücretsiz
+- Açıklama: 30 saniyede olabildiğince çok balon patlat.
+- Anahtar Kelimeler: balon patlat arcade
