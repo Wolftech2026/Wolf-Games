@@ -1,0 +1,17 @@
+{
+  "name": "Wolf Games – Ücretsiz Tarayıcı Oyunları",
+  "short_name": "Wolf Games",
+  "description": "Wolf Games'te 71 ücretsiz Türkçe tarayıcı oyunu! Aksiyon, arcade, bulmaca, strateji, spor, simülasyon ve 2 kişilik oyunları indirmeden, kayıt olmadan anında oyna.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#7d0a14",
+  "theme_color": "#c4131f",
+  "lang": "tr",
+  "icons": [
+    {
+      "src": "/image.png",
+      "sizes": "48x48",
+      "type": "image/png"
+    }
+  ]
+}
