@@ -1,0 +1,116 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Ahşap XOX</title>
+<style>
+:root{box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);color-scheme:light dark;
+--bg:#3b2414;--wood1:#a86f3a;--wood2:#8f5a2b;--dark:#4a2a12;--ink:#1f1006;--cream:#e0b97c;--x:#3d0c06;--o:#0f2a1a;--gold:#e8b94a}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){--bg:#241409}}
+:root[data-theme="dark"]{--bg:#241409}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;display:flex;flex-direction:column;align-items:center;gap:14px;padding:18px 12px 28px;
+background:radial-gradient(ellipse at center,transparent 45%,#00000066 100%),repeating-linear-gradient(0deg,#1f0f05 0 3px,#00000030 3px 6px,transparent 6px 120px),repeating-linear-gradient(90deg,#0000000f 0 1px,transparent 1px 6px),repeating-linear-gradient(87deg,#e0a86014 0 4px,transparent 4px 29px),#6a4222;background-attachment:fixed
+color:var(--cream);font-family:Georgia,'Times New Roman',serif}
+h1{margin:4px 0 0;font-size:2rem;letter-spacing:3px;text-shadow:0 2px 0 #000a,0 0 12px #e8b94a55}
+.panel{display:flex;gap:8px;flex-wrap:wrap;justify-content:center}
+.btn{font:inherit;font-weight:bold;cursor:pointer;border:2px solid var(--ink);border-radius:10px;padding:9px 14px;color:var(--ink);
+background:linear-gradient(180deg,var(--wood1),var(--wood2));box-shadow:0 4px 0 var(--dark),0 6px 8px #0006;transition:transform .08s,box-shadow .08s}
+.btn:active{transform:translateY(3px);box-shadow:0 1px 0 var(--dark)}
+.btn.on{background:linear-gradient(180deg,var(--gold),#c99a2e);outline:2px solid var(--cream)}
+.score{display:flex;gap:10px;width:min(92vw,420px)}
+.score div{flex:1;text-align:center;padding:8px 4px;border-radius:10px;background:#00000040;border:2px solid #0006;font-size:.95rem}
+.score b{display:block;font-size:1.5rem;color:var(--gold)}
+.score .turn{outline:3px solid var(--gold)}
+#status{font-size:1.2rem;min-height:1.6em;text-align:center;text-shadow:0 2px 0 #000a}
+.frame{padding:14px;border-radius:18px;background:linear-gradient(135deg,#7a4a24,#4a2a12);box-shadow:0 12px 24px #000a,inset 0 0 0 3px #2a1608,inset 0 0 18px #000a}
+#board{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;width:min(82vw,380px);aspect-ratio:1;position:relative}
+.cell{border:0;border-radius:10px;cursor:pointer;font-size:min(18vw,90px);font-family:Georgia,serif;font-weight:bold;
+background:repeating-linear-gradient(95deg,#a9713c 0 6px,#9c6733 6px 11px,#a56c38 11px 20px);
+box-shadow:inset 0 3px 0 #c8935a66,inset 0 -5px 0 #0005,0 3px 6px #0008;display:flex;align-items:center;justify-content:center;transition:transform .1s,filter .15s}
+.cell:not(:disabled):hover{filter:brightness(1.12);transform:translateY(-2px)}
+.cell:disabled{cursor:default}
+.cell span{display:block;animation:pop .22s ease-out;text-shadow:0 2px 0 #0006,0 -1px 1px #0008}
+.cell.X span{color:var(--x)}.cell.O span{color:var(--o)}
+.cell.win{background:repeating-linear-gradient(95deg,#c98a3e 0 6px,#bf7f35 6px 11px,#c68640 11px 20px);animation:glow .8s infinite alternate;box-shadow:inset 0 0 0 4px var(--gold),0 0 14px var(--gold)}
+@keyframes pop{from{transform:scale(.2) rotate(-25deg);opacity:0}to{transform:none;opacity:1}}
+@keyframes glow{to{filter:brightness(1.18)}}
+small{opacity:.75}
+</style>
+<script>window.WG_ESC="addEventListener('keydown',function(e){if(e.code==='Escape'||e.key==='Escape'){try{parent.postMessage('wg-exit','*')}catch(_){}}},true);";addEventListener('keydown',function(e){if(e.code==='Escape'||e.key==='Escape'){try{parent.postMessage('wg-exit','*')}catch(_){}}},true);</script></head>
+<body>
+<h1>AHŞAP XOX</h1>
+<div class="panel" id="modes">
+  <button class="btn on" data-mode="bot">🤖 Bota Karşı</button>
+  <button class="btn" data-mode="two">👥 2 Kişilik</button>
+</div>
+<div class="panel" id="levels">
+  <button class="btn" data-lv="easy">Kolay</button>
+  <button class="btn on" data-lv="mid">Orta</button>
+  <button class="btn" data-lv="hard">Zor</button>
+</div>
+<div class="score">
+  <div id="sx"><span id="nx">X</span><b id="vx">0</b></div>
+  <div id="sd">Beraberlik<b id="vd">0</b></div>
+  <div id="so"><span id="no">O</span><b id="vo">0</b></div>
+</div>
+<div id="status"></div>
+<div class="frame"><div id="board"></div></div>
+<div class="panel">
+  <button class="btn" id="again">🔄 Yeni Tur</button>
+  <button class="btn" id="reset">🗑️ Skoru Sıfırla</button>
+</div>
+<small>Her turda başlayan oyuncu değişir.</small>
+
+<script>
+(function(){
+var L=[[0,1,2],[3,4,5],[6,7,8],[0,3,6],[1,4,7],[2,5,8],[0,4,8],[2,4,6]];
+var b,turn,over,mode='bot',lv='mid',starter='X',sc={X:0,O:0,D:0},lock=false;
+var boardEl=document.getElementById('board'),st=document.getElementById('status'),cells=[];
+
+for(var i=0;i<9;i++){(function(i){var c=document.createElement('button');c.className='cell';c.setAttribute('aria-label','Kare '+(i+1));
+c.onclick=function(){play(i)};boardEl.appendChild(c);cells.push(c)})(i)}
+
+function win(s){for(var k=0;k<8;k++){var l=L[k];if(s[l[0]]&&s[l[0]]===s[l[1]]&&s[l[1]]===s[l[2]])return l}return null}
+function empties(s){var r=[];for(var i=0;i<9;i++)if(!s[i])r.push(i);return r}
+function mm(s,p,me,d){var w=win(s);if(w)return s[w[0]]===me?10-d:d-10;var e=empties(s);if(!e.length)return 0;
+var best=p===me?-99:99;for(var i=0;i<e.length;i++){s[e[i]]=p;var v=mm(s,p==='X'?'O':'X',me,d+1);s[e[i]]=null;
+if(p===me)best=Math.max(best,v);else best=Math.min(best,v)}return best}
+function bestMove(){var e=empties(b),bs=-99,m=[];
+for(var i=0;i<e.length;i++){b[e[i]]='O';var v=mm(b,'X','O',1);b[e[i]]=null;if(v>bs){bs=v;m=[e[i]]}else if(v===bs)m.push(e[i])}
+return m[Math.floor(Math.random()*m.length)]}
+function botPick(){var e=empties(b),p=lv==='easy'?0.15:lv==='mid'?0.65:1;
+if(Math.random()<p)return bestMove();return e[Math.floor(Math.random()*e.length)]}
+
+function names(){var bot=mode==='bot';document.getElementById('nx').textContent=bot?'Sen (X)':'Oyuncu 1 (X)';
+document.getElementById('no').textContent=bot?'Bot (O)':'Oyuncu 2 (O)'}
+function render(line){for(var i=0;i<9;i++){var c=cells[i];c.className='cell'+(b[i]?' '+b[i]:'');
+c.innerHTML=b[i]?'<span>'+b[i]+'</span>':'';c.disabled=over||!!b[i]||(mode==='bot'&&turn==='O')}
+if(line)line.forEach(function(i){cells[i].classList.add('win')});
+document.getElementById('vx').textContent=sc.X;document.getElementById('vo').textContent=sc.O;document.getElementById('vd').textContent=sc.D;
+document.getElementById('sx').className=!over&&turn==='X'?'turn':'';document.getElementById('so').className=!over&&turn==='O'?'turn':''}
+function who(p){return mode==='bot'?(p==='X'?'Sen':'Bot'):(p==='X'?'Oyuncu 1':'Oyuncu 2')}
+
+function play(i){if(over||b[i]||lock)return;b[i]=turn;var w=win(b);
+if(w){over=true;sc[turn]++;st.textContent='🏆 '+who(turn)+' kazandı!';render(w);return}
+if(!empties(b).length){over=true;sc.D++;st.textContent='🤝 Berabere!';render();return}
+turn=turn==='X'?'O':'X';st.textContent='Sıra: '+who(turn)+' ('+turn+')';render();
+if(mode==='bot'&&turn==='O'){lock=true;setTimeout(function(){lock=false;if(!over)play(botPick())},450)}}
+
+function newRound(flip){if(flip)starter=starter==='X'?'O':'X';b=Array(9).fill(null);over=false;turn=starter;lock=false;
+st.textContent='Sıra: '+who(turn)+' ('+turn+')';render();
+if(mode==='bot'&&turn==='O'){lock=true;setTimeout(function(){lock=false;play(botPick())},500)}}
+
+function pick(id,attr,fn){document.getElementById(id).addEventListener('click',function(e){var t=e.target.closest('button');if(!t)return;
+[].forEach.call(this.children,function(x){x.classList.remove('on')});t.classList.add('on');fn(t.getAttribute(attr))})}
+pick('modes','data-mode',function(m){mode=m;document.getElementById('levels').style.display=m==='bot'?'flex':'none';names();sc={X:0,O:0,D:0};starter='X';newRound(false)});
+pick('levels','data-lv',function(v){lv=v;sc={X:0,O:0,D:0};starter='X';newRound(false)});
+document.getElementById('again').onclick=function(){newRound(true)};
+document.getElementById('reset').onclick=function(){sc={X:0,O:0,D:0};starter='X';newRound(false)};
+names();newRound(false);
+})();
+</script>
+</body>
+</html>

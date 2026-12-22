@@ -1,0 +1,227 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
+<title>Satranç</title>
+<meta name="description" content="Bilgisayara karşı üç zorlukta ya da aynı ekranda iki kişi satranç. Rok, geçerken alma, terfi; gidilebilecek kareler gösterilir, hamle geri alınabilir.">
+<meta name="kumbara-tur" content="Strateji">
+<meta name="kumbara-boyut" content="m">
+<style>
+  html,body{margin:0;height:100%;overflow:hidden;font-family:"Segoe UI",system-ui,sans-serif;user-select:none;-webkit-user-select:none;touch-action:none}
+  body{display:flex;align-items:center;justify-content:center;background:radial-gradient(circle at 50% 25%,#6b4a2a,#1a0f06)}
+  canvas{display:block;border-radius:18px;box-shadow:0 20px 50px rgba(0,0,0,.55);margin-top:34px}
+</style>
+<script>window.WG_ESC="addEventListener('keydown',function(e){if(e.code==='Escape'||e.key==='Escape'){try{parent.postMessage('wg-exit','*')}catch(_){}}},true);";addEventListener('keydown',function(e){if(e.code==='Escape'||e.key==='Escape'){try{parent.postMessage('wg-exit','*')}catch(_){}}},true);</script></head>
+<body>
+<canvas id="c"></canvas>
+<script>
+(() => {
+"use strict";
+const S = 64, BX = 24, BY = 120, W = 8 * S + 48, H = BY + 8 * S + 130;
+const cv = document.getElementById("c"), ctx = cv.getContext("2d");
+let K = 1, DPR = 1;
+function fit() {
+  DPR = Math.min(2, devicePixelRatio || 1);
+  K = Math.min((innerWidth - 16) / W, (innerHeight - 50) / H);
+  cv.width = W * K * DPR; cv.height = H * K * DPR; cv.style.width = W * K + "px"; cv.style.height = H * K + "px";
+}
+addEventListener("resize", fit); fit();
+let AC = null;
+function beep(f, d, type = "triangle", v = 0.05, slide = 0) {
+  if (!AC) return;
+  try { const o = AC.createOscillator(), g = AC.createGain(), t = AC.currentTime; o.type = type; o.frequency.setValueAtTime(f, t);
+    if (slide) o.frequency.exponentialRampToValueAtTime(Math.max(40, f + slide), t + d);
+    g.gain.setValueAtTime(v, t); g.gain.exponentialRampToValueAtTime(0.0001, t + d); o.connect(g); g.connect(AC.destination); o.start(t); o.stop(t + d); } catch (e) {}
+}
+// Tahta: 0..63, a8=0 ... h1=63. Taş: "wP" vb.
+const VAL = { P: 100, N: 320, B: 330, R: 500, Q: 900, K: 0 };
+const PST = {
+  P: [0,0,0,0,0,0,0,0, 50,50,50,50,50,50,50,50, 10,10,20,30,30,20,10,10, 5,5,10,25,25,10,5,5, 0,0,0,20,20,0,0,0, 5,-5,-10,0,0,-10,-5,5, 5,10,10,-20,-20,10,10,5, 0,0,0,0,0,0,0,0],
+  N: [-50,-40,-30,-30,-30,-30,-40,-50, -40,-20,0,0,0,0,-20,-40, -30,0,10,15,15,10,0,-30, -30,5,15,20,20,15,5,-30, -30,0,15,20,20,15,0,-30, -30,5,10,15,15,10,5,-30, -40,-20,0,5,5,0,-20,-40, -50,-40,-30,-30,-30,-30,-40,-50],
+  B: [-20,-10,-10,-10,-10,-10,-10,-20, -10,0,0,0,0,0,0,-10, -10,0,5,10,10,5,0,-10, -10,5,5,10,10,5,5,-10, -10,0,10,10,10,10,0,-10, -10,10,10,10,10,10,10,-10, -10,5,0,0,0,0,5,-10, -20,-10,-10,-10,-10,-10,-10,-20],
+  R: [0,0,0,0,0,0,0,0, 5,10,10,10,10,10,10,5, -5,0,0,0,0,0,0,-5, -5,0,0,0,0,0,0,-5, -5,0,0,0,0,0,0,-5, -5,0,0,0,0,0,0,-5, -5,0,0,0,0,0,0,-5, 0,0,0,5,5,0,0,0],
+  Q: [-20,-10,-10,-5,-5,-10,-10,-20, -10,0,0,0,0,0,0,-10, -10,0,5,5,5,5,0,-10, -5,0,5,5,5,5,0,-5, 0,0,5,5,5,5,0,-5, -10,5,5,5,5,5,0,-10, -10,0,5,0,0,0,0,-10, -20,-10,-10,-5,-5,-10,-10,-20],
+  K: [-30,-40,-40,-50,-50,-40,-40,-30, -30,-40,-40,-50,-50,-40,-40,-30, -30,-40,-40,-50,-50,-40,-40,-30, -30,-40,-40,-50,-50,-40,-40,-30, -20,-30,-30,-40,-40,-30,-30,-20, -10,-20,-20,-20,-20,-20,-20,-10, 20,20,0,0,0,0,20,20, 20,30,10,0,0,10,30,20]
+};
+const fileOf = i => i & 7, rankOf = i => i >> 3;
+function initPos() {
+  const b = Array(64).fill(null), back = "RNBQKBNR";
+  for (let f = 0; f < 8; f++) { b[f] = "b" + back[f]; b[8 + f] = "bP"; b[48 + f] = "wP"; b[56 + f] = "w" + back[f]; }
+  return { b, turn: "w", cast: { wK: true, wQ: true, bK: true, bQ: true }, ep: -1, half: 0 };
+}
+const OFF = { N: [[1, 2], [2, 1], [-1, 2], [-2, 1], [1, -2], [2, -1], [-1, -2], [-2, -1]], K: [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [1, -1], [-1, 1], [-1, -1]], B: [[1, 1], [1, -1], [-1, 1], [-1, -1]], R: [[1, 0], [-1, 0], [0, 1], [0, -1]] };
+OFF.Q = OFF.B.concat(OFF.R);
+const at = (f, r) => f >= 0 && f < 8 && r >= 0 && r < 8 ? r * 8 + f : -1;
+function attacked(p, sq, by) {
+  const b = p.b, f = fileOf(sq), r = rankOf(sq);
+  const pr = by === "w" ? r + 1 : r - 1; for (const df of [-1, 1]) { const s = at(f + df, pr); if (s >= 0 && b[s] === by + "P") return true; }
+  for (const [df, dr] of OFF.N) { const s = at(f + df, r + dr); if (s >= 0 && b[s] === by + "N") return true; }
+  for (const [df, dr] of OFF.K) { const s = at(f + df, r + dr); if (s >= 0 && b[s] === by + "K") return true; }
+  for (const [df, dr] of OFF.Q) { let x = f + df, y = r + dr; while (x >= 0 && x < 8 && y >= 0 && y < 8) { const pc = b[y * 8 + x]; if (pc) { if (pc[0] === by) { const t = pc[1], diag = df && dr; if (t === "Q" || (diag && t === "B") || (!diag && t === "R")) return true; } break; } x += df; y += dr; } }
+  return false;
+}
+function kingSq(p, c) { return p.b.indexOf(c + "K"); }
+function pseudo(p) {
+  const out = [], b = p.b, c = p.turn, o = c === "w" ? "b" : "w";
+  for (let s = 0; s < 64; s++) {
+    const pc = b[s]; if (!pc || pc[0] !== c) continue; const t = pc[1], f = fileOf(s), r = rankOf(s);
+    if (t === "P") {
+      const dir = c === "w" ? -1 : 1, start = c === "w" ? 6 : 1, last = c === "w" ? 0 : 7, one = at(f, r + dir);
+      if (one >= 0 && !b[one]) { out.push({ from: s, to: one, promo: r + dir === last ? "Q" : null }); const two = at(f, r + 2 * dir); if (r === start && !b[two]) out.push({ from: s, to: two, dbl: true }); }
+      for (const df of [-1, 1]) { const tg = at(f + df, r + dir); if (tg < 0) continue; if (b[tg] && b[tg][0] === o) out.push({ from: s, to: tg, promo: r + dir === last ? "Q" : null }); else if (tg === p.ep) out.push({ from: s, to: tg, ep: true }); }
+    } else if (t === "N" || t === "K") {
+      for (const [df, dr] of OFF[t]) { const tg = at(f + df, r + dr); if (tg >= 0 && (!b[tg] || b[tg][0] === o)) out.push({ from: s, to: tg }); }
+      if (t === "K") {
+        const home = c === "w" ? 60 : 4;
+        if (s === home && !attacked(p, s, o)) {
+          if (p.cast[c + "K"] && !b[s + 1] && !b[s + 2] && b[s + 3] === c + "R" && !attacked(p, s + 1, o) && !attacked(p, s + 2, o)) out.push({ from: s, to: s + 2, castle: "K" });
+          if (p.cast[c + "Q"] && !b[s - 1] && !b[s - 2] && !b[s - 3] && b[s - 4] === c + "R" && !attacked(p, s - 1, o) && !attacked(p, s - 2, o)) out.push({ from: s, to: s - 2, castle: "Q" });
+        }
+      }
+    } else {
+      for (const [df, dr] of OFF[t]) { let x = f + df, y = r + dr; while (x >= 0 && x < 8 && y >= 0 && y < 8) { const tg = y * 8 + x; if (b[tg]) { if (b[tg][0] === o) out.push({ from: s, to: tg }); break; } out.push({ from: s, to: tg }); x += df; y += dr; } }
+    }
+  }
+  return out;
+}
+function make(p, m) {
+  const b = p.b.slice(), c = p.turn, pc = b[m.from], cap = m.ep ? b[m.to + (c === "w" ? 8 : -8)] : b[m.to];
+  b[m.to] = m.promo ? c + m.promo : pc; b[m.from] = null;
+  if (m.ep) b[m.to + (c === "w" ? 8 : -8)] = null;
+  if (m.castle === "K") { b[m.from + 1] = b[m.from + 3]; b[m.from + 3] = null; }
+  if (m.castle === "Q") { b[m.from - 1] = b[m.from - 4]; b[m.from - 4] = null; }
+  const cast = { ...p.cast };
+  if (pc[1] === "K") { cast[c + "K"] = false; cast[c + "Q"] = false; }
+  for (const [sq, k] of [[63, "wK"], [56, "wQ"], [7, "bK"], [0, "bQ"]]) if (m.from === sq || m.to === sq) cast[k] = false;
+  return { b, turn: c === "w" ? "b" : "w", cast, ep: m.dbl ? (m.from + m.to) / 2 : -1, half: pc[1] === "P" || cap ? 0 : p.half + 1, cap };
+}
+function legal(p) { const c = p.turn, o = c === "w" ? "b" : "w"; return pseudo(p).filter(m => { const n = make(p, m); return !attacked(n, kingSq(n, c), o); }); }
+function evaluate(p) {
+  let s = 0;
+  for (let i = 0; i < 64; i++) { const pc = p.b[i]; if (!pc) continue; const t = pc[1], v = VAL[t] + (pc[0] === "w" ? PST[t][i] : PST[t][(7 - rankOf(i)) * 8 + fileOf(i)]); s += pc[0] === "w" ? v : -v; }
+  return p.turn === "w" ? s : -s;
+}
+let nodes = 0;
+function order(p, ms) { return ms.map(m => ({ m, s: (p.b[m.to] ? VAL[p.b[m.to][1]] * 10 - VAL[p.b[m.from][1]] : 0) + (m.promo ? 800 : 0) })).sort((a, b) => b.s - a.s).map(x => x.m); }
+function quies(p, a, bta, d) {
+  nodes++; const st = evaluate(p); if (st >= bta) return bta; if (st > a) a = st; if (d <= 0) return a;
+  const c = p.turn, o = c === "w" ? "b" : "w";
+  for (const m of order(p, pseudo(p).filter(m => p.b[m.to] || m.promo))) { const n = make(p, m); if (attacked(n, kingSq(n, c), o)) continue; const sc = -quies(n, -bta, -a, d - 1); if (sc >= bta) return bta; if (sc > a) a = sc; }
+  return a;
+}
+function search(p, depth, a, bta, ply) {
+  nodes++;
+  if (depth <= 0) return quies(p, a, bta, 4);
+  const ms = legal(p);
+  if (!ms.length) return attacked(p, kingSq(p, p.turn), p.turn === "w" ? "b" : "w") ? -100000 + ply : 0;
+  for (const m of order(p, ms)) { const sc = -search(make(p, m), depth - 1, -bta, -a, ply + 1); if (sc >= bta) return bta; if (sc > a) a = sc; }
+  return a;
+}
+function bestMove(p, depth, noise) {
+  nodes = 0; let best = null, bs = -1e9; const ms = order(p, legal(p));
+  for (const m of ms) { const sc = -search(make(p, m), depth - 1, -1e9, 1e9, 1) + (Math.random() - 0.5) * noise; if (sc > bs) { bs = sc; best = m; } }
+  return best;
+}
+const LV = [{ n: "KOLAY", d: 1, noise: 160 }, { n: "ORTA", d: 2, noise: 30 }, { n: "ZOR", d: 4, noise: 4 }];
+let pos = initPos(), hist = [], mode = 0, lvl = 1, sel = -1, moves = [], last = null, state = "menu", t = 0, result = "", thinking = false, anim = null, captured = { w: [], b: [] }, log = [];
+function start(m, l) {
+  try { AC = AC || new (window.AudioContext || window.webkitAudioContext)(); AC.resume && AC.resume(); } catch (e) {}
+  mode = m; lvl = l; pos = initPos(); hist = []; sel = -1; moves = []; last = null; state = "play"; result = ""; thinking = false; captured = { w: [], b: [] }; log = [];
+}
+const NAMES = { K: "Ş", Q: "V", R: "K", B: "F", N: "A", P: "" };
+function sqName(i) { return "abcdefgh"[fileOf(i)] + (8 - rankOf(i)); }
+function doMove(m) {
+  hist.push({ pos, last, captured: { w: captured.w.slice(), b: captured.b.slice() }, log: log.slice() });
+  const pc = pos.b[m.from], n = make(pos, m);
+  if (n.cap) captured[pos.turn].push(n.cap[1]);
+  log.push((m.castle ? (m.castle === "K" ? "O-O" : "O-O-O") : NAMES[pc[1]] + (n.cap ? (pc[1] === "P" ? "abcdefgh"[fileOf(m.from)] : "") + "x" : "") + sqName(m.to) + (m.promo ? "=V" : "")));
+  anim = { pc: m.promo ? pos.turn + "Q" : pc, from: m.from, to: m.to, t: 0 };
+  pos = n; last = m; sel = -1; moves = [];
+  const ms = legal(pos), chk = attacked(pos, kingSq(pos, pos.turn), pos.turn === "w" ? "b" : "w");
+  if (chk) log[log.length - 1] += ms.length ? "+" : "#";
+  beep(n.cap ? 260 : 420, 0.08, n.cap ? "square" : "triangle", 0.05);
+  if (!ms.length) { state = "over"; result = chk ? (pos.turn === "w" ? "ŞAH MAT! SİYAH KAZANDI" : "ŞAH MAT! BEYAZ KAZANDI") : "PAT: BERABERE"; setTimeout(() => beep(chk ? 880 : 400, 0.5, "triangle", 0.05, chk ? 300 : 0), 100); }
+  else if (pos.half >= 100) { state = "over"; result = "50 HAMLE KURALI: BERABERE"; }
+  else if (pos.b.filter(x => x && x[1] !== "K").every(x => x[1] === "N" || x[1] === "B") && pos.b.filter(x => x && x[1] !== "K").length <= 1) { state = "over"; result = "YETERSİZ TAŞ: BERABERE"; }
+  else if (chk) setTimeout(() => beep(990, 0.12, "square", 0.04), 90);
+  if (state === "play" && mode === 0 && pos.turn === "b") { thinking = true; setTimeout(aiMove, 350); }
+}
+function aiMove() {
+  if (state !== "play" || pos.turn !== "b") { thinking = false; return; }
+  const L = LV[lvl]; let m = bestMove(pos, L.d, L.noise);
+  thinking = false; if (m) doMove(m);
+}
+function undo() { if (thinking || !hist.length) return; let h = hist.pop(); if (mode === 0 && h.pos.turn === "b" && hist.length) h = hist.pop(); pos = h.pos; last = h.last; captured = h.captured; log = h.log; sel = -1; moves = []; state = "play"; result = ""; beep(300, 0.05, "sine", 0.03); }
+function update(dt) { t += dt; if (anim) { anim.t += dt / 0.18; if (anim.t >= 1) anim = null; } }
+// taş çizimleri
+function piece(pc, cx, cy, s) {
+  const white = pc[0] === "w", t = pc[1];
+  ctx.save(); ctx.translate(cx, cy); ctx.scale(s / 64, s / 64);
+  ctx.fillStyle = white ? "#fffaf0" : "#2a2420"; ctx.strokeStyle = white ? "#3a2a1a" : "#000"; ctx.lineWidth = 2.4; ctx.lineJoin = "round";
+  const base = () => { ctx.beginPath(); ctx.moveTo(-18, 24); ctx.lineTo(18, 24); ctx.lineTo(16, 17); ctx.lineTo(-16, 17); ctx.closePath(); ctx.fill(); ctx.stroke(); };
+  ctx.beginPath();
+  if (t === "P") { ctx.arc(0, -12, 8, 0, 6.29); ctx.fill(); ctx.stroke(); ctx.beginPath(); ctx.moveTo(-6, -4); ctx.lineTo(6, -4); ctx.lineTo(12, 17); ctx.lineTo(-12, 17); ctx.closePath(); ctx.fill(); ctx.stroke(); base(); }
+  else if (t === "R") { ctx.moveTo(-14, 17); ctx.lineTo(-11, -10); ctx.lineTo(11, -10); ctx.lineTo(14, 17); ctx.closePath(); ctx.fill(); ctx.stroke(); ctx.beginPath(); ctx.moveTo(-15, -10); ctx.lineTo(-15, -22); ctx.lineTo(-9, -22); ctx.lineTo(-9, -17); ctx.lineTo(-3, -17); ctx.lineTo(-3, -22); ctx.lineTo(3, -22); ctx.lineTo(3, -17); ctx.lineTo(9, -17); ctx.lineTo(9, -22); ctx.lineTo(15, -22); ctx.lineTo(15, -10); ctx.closePath(); ctx.fill(); ctx.stroke(); base(); }
+  else if (t === "N") { ctx.moveTo(-12, 17); ctx.lineTo(-10, 2); ctx.quadraticCurveTo(-16, -2, -14, -10); ctx.lineTo(-4, -24); ctx.lineTo(0, -20); ctx.quadraticCurveTo(16, -18, 14, 4); ctx.lineTo(13, 17); ctx.closePath(); ctx.fill(); ctx.stroke(); ctx.fillStyle = white ? "#3a2a1a" : "#fffaf0"; ctx.beginPath(); ctx.arc(-3, -12, 2, 0, 6.29); ctx.fill(); ctx.fillStyle = white ? "#fffaf0" : "#2a2420"; base(); }
+  else if (t === "B") { ctx.ellipse(0, -6, 10, 15, 0, 0, 6.29); ctx.fill(); ctx.stroke(); ctx.beginPath(); ctx.arc(0, -24, 4, 0, 6.29); ctx.fill(); ctx.stroke(); ctx.beginPath(); ctx.moveTo(-8, 8); ctx.lineTo(8, 8); ctx.lineTo(11, 17); ctx.lineTo(-11, 17); ctx.closePath(); ctx.fill(); ctx.stroke(); ctx.strokeStyle = white ? "#3a2a1a" : "#fffaf0"; ctx.beginPath(); ctx.moveTo(-4, -12); ctx.lineTo(5, -3); ctx.stroke(); ctx.strokeStyle = white ? "#3a2a1a" : "#000"; base(); }
+  else if (t === "Q") { ctx.moveTo(-14, 17); ctx.lineTo(-18, -14); ctx.lineTo(-8, -4); ctx.lineTo(0, -20); ctx.lineTo(8, -4); ctx.lineTo(18, -14); ctx.lineTo(14, 17); ctx.closePath(); ctx.fill(); ctx.stroke(); for (const [x, y] of [[-18, -16], [0, -23], [18, -16]]) { ctx.beginPath(); ctx.arc(x, y, 3.5, 0, 6.29); ctx.fill(); ctx.stroke(); } base(); }
+  else if (t === "K") { ctx.moveTo(-13, 17); ctx.lineTo(-15, -8); ctx.quadraticCurveTo(0, -16, 15, -8); ctx.lineTo(13, 17); ctx.closePath(); ctx.fill(); ctx.stroke(); ctx.beginPath(); ctx.rect(-2.5, -28, 5, 16); ctx.fill(); ctx.stroke(); ctx.beginPath(); ctx.rect(-7, -23, 14, 5); ctx.fill(); ctx.stroke(); base(); }
+  ctx.restore();
+}
+function rr(x, y, w, h, r) { ctx.beginPath(); if (ctx.roundRect) ctx.roundRect(x, y, w, h, r); else ctx.rect(x, y, w, h); }
+function text(s, x, y, size, fill = "#fff", align = "center") { ctx.font = `900 ${size}px Segoe UI, sans-serif`; ctx.textAlign = align; ctx.lineJoin = "round"; ctx.strokeStyle = "#1a0f06"; ctx.lineWidth = size / 5; ctx.strokeText(s, x, y); ctx.fillStyle = fill; ctx.fillText(s, x, y); }
+const BTN = [];
+function draw() {
+  ctx.setTransform(DPR * K, 0, 0, DPR * K, 0, 0);
+  ctx.fillStyle = "#3a2614"; ctx.fillRect(0, 0, W, H);
+  BTN.length = 0;
+  text("SATRANÇ", BX, 50, 30, "#ffd23f", "left");
+  const who = state !== "play" ? "" : thinking ? "Bilgisayar düşünüyor..." : (pos.turn === "w" ? "Sıra: BEYAZ" : "Sıra: SİYAH") + (mode === 0 ? (pos.turn === "w" ? " (sen)" : "") : "");
+  ctx.fillStyle = "#e9d8a6"; ctx.font = "800 14px Segoe UI"; ctx.textAlign = "left"; ctx.fillText([who, mode === 0 && state !== "menu" ? "Seviye: " + LV[lvl].n : "İki kişi"].filter(Boolean).join("   ·   "), BX, 78);
+  [["GERİ AL", "undo"], ["MENÜ", "menu"]].forEach(([l, id], i) => { const w = 92, x = W - BX - w - i * (w + 8); BTN.push({ x, y: 26, w, h: 34, id }); rr(x, 26, w, 34, 17); ctx.fillStyle = "rgba(255,255,255,.9)"; ctx.fill(); ctx.fillStyle = "#3a2400"; ctx.font = "800 13px Segoe UI"; ctx.textAlign = "center"; ctx.fillText(l, x + w / 2, 48); });
+  // alınan taşlar
+  const capRow = (arr, y, col) => { const sorted = arr.slice().sort((a, b) => VAL[b] - VAL[a]); sorted.forEach((p, i) => piece(col + p, BX + 12 + i * 22, y, 28)); };
+  capRow(captured.w, 102, "b");
+  rr(BX - 8, BY - 8, 8 * S + 16, 8 * S + 16, 10); ctx.fillStyle = "#6b4423"; ctx.fill();
+  const chkSq = state !== "menu" && attacked(pos, kingSq(pos, pos.turn), pos.turn === "w" ? "b" : "w") ? kingSq(pos, pos.turn) : -1;
+  for (let i = 0; i < 64; i++) {
+    const x = BX + fileOf(i) * S, y = BY + rankOf(i) * S, light = (fileOf(i) + rankOf(i)) % 2 === 0;
+    ctx.fillStyle = light ? "#f2dcae" : "#b5824e"; ctx.fillRect(x, y, S, S);
+    if (last && (i === last.from || i === last.to)) { ctx.fillStyle = "rgba(255,210,63,.45)"; ctx.fillRect(x, y, S, S); }
+    if (i === sel) { ctx.fillStyle = "rgba(90,200,90,.5)"; ctx.fillRect(x, y, S, S); }
+    if (i === chkSq) { const g = ctx.createRadialGradient(x + S / 2, y + S / 2, 4, x + S / 2, y + S / 2, S * 0.6); g.addColorStop(0, "rgba(225,29,46,.9)"); g.addColorStop(1, "rgba(225,29,46,0)"); ctx.fillStyle = g; ctx.fillRect(x, y, S, S); }
+    if (fileOf(i) === 0) { ctx.fillStyle = light ? "#b5824e" : "#f2dcae"; ctx.font = "800 11px Segoe UI"; ctx.textAlign = "left"; ctx.fillText(String(8 - rankOf(i)), x + 3, y + 13); }
+    if (rankOf(i) === 7) { ctx.fillStyle = light ? "#b5824e" : "#f2dcae"; ctx.font = "800 11px Segoe UI"; ctx.textAlign = "right"; ctx.fillText("abcdefgh"[fileOf(i)], x + S - 3, y + S - 4); }
+  }
+  for (let i = 0; i < 64; i++) { const pc = pos.b[i]; if (!pc || (anim && i === anim.to)) continue; piece(pc, BX + fileOf(i) * S + S / 2, BY + rankOf(i) * S + S / 2, S); }
+  for (const m of moves) { const x = BX + fileOf(m.to) * S + S / 2, y = BY + rankOf(m.to) * S + S / 2; if (pos.b[m.to] || m.ep) { ctx.strokeStyle = "rgba(30,90,30,.65)"; ctx.lineWidth = 5; ctx.beginPath(); ctx.arc(x, y, S / 2 - 5, 0, 6.29); ctx.stroke(); } else { ctx.fillStyle = "rgba(30,90,30,.5)"; ctx.beginPath(); ctx.arc(x, y, 10, 0, 6.29); ctx.fill(); } }
+  if (anim) { const k = 1 - Math.pow(1 - anim.t, 3), fx = fileOf(anim.from) + (fileOf(anim.to) - fileOf(anim.from)) * k, fy = rankOf(anim.from) + (rankOf(anim.to) - rankOf(anim.from)) * k; piece(anim.pc, BX + fx * S + S / 2, BY + fy * S + S / 2, S); }
+  capRow(captured.b, BY + 8 * S + 30, "w");
+  // hamle listesi
+  if (log.length) { ctx.fillStyle = "#e9d8a6"; ctx.font = "700 13px Segoe UI"; ctx.textAlign = "left"; let s = ""; const start = Math.max(0, log.length - 8 - (log.length % 2)); for (let i = start; i < log.length; i += 2) s += (i / 2 + 1) + ". " + log[i] + (log[i + 1] ? " " + log[i + 1] : "") + "   "; ctx.fillText(s, BX, BY + 8 * S + 66); }
+  if (state === "over") { rr(BX + 6, BY + 3 * S - 10, 8 * S - 12, 2 * S + 20, 18); ctx.fillStyle = "rgba(26,15,6,.88)"; ctx.fill(); text(result, W / 2, BY + 4 * S, result.length > 22 ? 22 : 26, "#ffd23f"); ctx.fillStyle = "#e9d8a6"; ctx.font = "700 13px Segoe UI"; ctx.textAlign = "center"; ctx.fillText("Geri al ile dönebilir ya da menüden yeni oyun açabilirsin.", W / 2, BY + 4 * S + 30); }
+  if (state === "menu") {
+    ctx.fillStyle = "rgba(26,15,6,.82)"; ctx.fillRect(0, 0, W, H);
+    text("SATRANÇ", W / 2, 180, 66, "#ffd23f");
+    ctx.fillStyle = "#e9d8a6"; ctx.font = "700 15px Segoe UI"; ctx.textAlign = "center"; ["Bir taşa dokun: gidebileceği kareler yeşil noktayla görünür.", "Sen beyazsın. Piyon son sıraya ulaşınca vezir olur."].forEach((l, i) => ctx.fillText(l, W / 2, 222 + i * 24));
+    [["BİLGİSAYAR · KOLAY", 0, 0], ["BİLGİSAYAR · ORTA", 0, 1], ["BİLGİSAYAR · ZOR", 0, 2], ["İKİ KİŞİ", 1, 1]].forEach(([l, m, lv], i) => { const x = W / 2 - 140, y = 290 + i * 70; BTN.push({ x, y, w: 280, h: 56, m, lv }); rr(x, y, 280, 56, 28); ctx.fillStyle = i === 3 ? "#e11d2e" : "#ffd23f"; ctx.fill(); ctx.fillStyle = i === 3 ? "#fff" : "#3a2400"; ctx.font = "900 17px Segoe UI"; ctx.textAlign = "center"; ctx.fillText(l, W / 2, y + 35); });
+  }
+}
+let lastT = performance.now();
+function loop(now) { const dt = Math.min(0.05, (now - lastT) / 1000); lastT = now; update(dt); draw(); requestAnimationFrame(loop); }
+requestAnimationFrame(loop);
+function toG(e) { const r = cv.getBoundingClientRect(); return { x: (e.clientX - r.left) / r.width * W, y: (e.clientY - r.top) / r.height * H }; }
+cv.addEventListener("pointerdown", e => {
+  const p = toG(e);
+  for (const b of BTN) if (p.x >= b.x && p.x <= b.x + b.w && p.y >= b.y && p.y <= b.y + b.h) { if (b.id === "undo") undo(); else if (b.id === "menu") state = "menu"; else start(b.m, b.lv); return; }
+  if (state !== "play" || thinking || (mode === 0 && pos.turn === "b")) return;
+  const f = Math.floor((p.x - BX) / S), r = Math.floor((p.y - BY) / S); if (f < 0 || f > 7 || r < 0 || r > 7) return;
+  const i = r * 8 + f, mv = moves.find(m => m.to === i);
+  if (mv) { doMove(mv); return; }
+  if (pos.b[i] && pos.b[i][0] === pos.turn) { sel = i; moves = legal(pos).filter(m => m.from === i); beep(700, 0.03, "sine", 0.025); } else { sel = -1; moves = []; }
+});
+})();
+</script>
+</body>
+</html>

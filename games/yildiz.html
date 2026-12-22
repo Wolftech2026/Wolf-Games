@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html lang="tr"><head><script>window.WG_ESC="addEventListener('keydown',function(e){if(e.code==='Escape'||e.key==='Escape'){try{parent.postMessage('wg-exit','*')}catch(_){}}},true);";addEventListener('keydown',function(e){if(e.code==='Escape'||e.key==='Escape'){try{parent.postMessage('wg-exit','*')}catch(_){}}},true);</script><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Yıldız Savunması</title>
+<style>
+:root{box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);color-scheme:dark;--bg:#05060f;--fg:#cfe8ff}
+html,body{height:100%;margin:0;background:var(--bg);color:var(--fg);font-family:system-ui,sans-serif}
+body{display:flex;align-items:center;justify-content:center}
+canvas{width:100%;max-width:420px;max-height:100%;aspect-ratio:2/3;touch-action:none;display:block;background:#080a1c;border:1px solid #1d2a55;border-radius:10px}
+<\/style><\/head><body>
+<canvas id="c" width="360" height="540"><\/canvas>
+<script>
+const c=document.getElementById('c'),x=c.getContext('2d'),W=360,H=540;
+const P=[["..1..1..",".111111.","11.11.11","11111111","1.1111.1","1.1..1.1"],["..1111..","11111111","11.11.11","11111111",".11..11.","1.1..1.1"],["1..11..1","1111111.","11111111",".111111.","..1..1..",".1....1."]];
+const COL=["#ff5a8a","#ffb347","#5ae0ff","#9dff6a"];
+let st='menu',keys={},tx=null,firing=false,best=0;
+try{best=+localStorage.getItem('ys_best')||0}catch(e){}
+let p,inv,eb,pb,fx,ufo,score,wave,ox,oy,dir,tshoot,stars=[];
+for(let i=0;i<60;i++)stars.push([Math.random()*W,Math.random()*H,Math.random()*1.5+.3]);
+function newWave(){inv=[];for(let r=0;r<4;r++)for(let k=0;k<8;k++)inv.push({c:k,r,a:1});ox=20;oy=50;dir=1;eb=[];pb=[];tshoot=1}
+function start(){p={x:W/2,cd:0,l:3,inv:0};score=0;wave=1;fx=[];ufo=null;newWave();st='play'}
+function boom(px,py,col,n=10){for(let i=0;i<n;i++)fx.push({x:px,y:py,vx:(Math.random()-.5)*200,vy:(Math.random()-.5)*200,t:.5,col})}
+function shoot(){if(p.cd>0)return;pb.push({x:p.x,y:H-56});p.cd=.28}
+function upd(d){
+ let m=(keys.ArrowRight||keys.d?1:0)-(keys.ArrowLeft||keys.a?1:0);
+ if(m)p.x+=m*230*d;else if(tx!==null)p.x+=Math.max(-300*d,Math.min(300*d,tx-p.x));
+ p.x=Math.max(16,Math.min(W-16,p.x));p.cd-=d;p.inv-=d;
+ if(keys[' ']||firing)shoot();
+ let alive=inv.filter(i=>i.a),sp=(28+wave*7)*(1+(32-alive.length)/14);
+ ox+=dir*sp*d;
+ let minC=Math.min(...alive.map(i=>i.c)),maxC=Math.max(...alive.map(i=>i.c));
+ if(dir>0&&ox+maxC*34+22>W-8||dir<0&&ox+minC*34<8){dir*=-1;oy+=14}
+ for(const i of alive){i.x=ox+i.c*34;i.y=oy+i.r*28;if(i.y>H-80){hit(true)}}
+ tshoot-=d;
+ if(tshoot<=0&&alive.length){tshoot=Math.max(.35,1.1-wave*.08)*(.5+Math.random());
+  let col=alive[Math.random()*alive.length|0].c,low=alive.filter(i=>i.c==col).pop();eb.push({x:low.x+11,y:low.y+16})}
+ for(const b of pb)b.y-=480*d;pb=pb.filter(b=>b.y>-10);
+ for(const b of eb)b.y+=(150+wave*12)*d;eb=eb.filter(b=>b.y<H);
+ for(const b of pb)for(const i of alive){if(i.a&&b.y<i.y+16&&b.y>i.y&&Math.abs(b.x-(i.x+11))<13){i.a=0;b.y=-99;score+=(4-i.r)*10;boom(i.x+11,i.y+8,COL[i.r])}}
+ if(ufo){ufo.x+=ufo.v*d;for(const b of pb)if(Math.abs(b.x-ufo.x)<18&&b.y<44&&b.y>20){score+=[50,100,150,300][Math.random()*4|0];boom(ufo.x,32,'#fff',20);ufo=null;b.y=-99;break}
+  if(ufo&&(ufo.x<-40||ufo.x>W+40))ufo=null}
+ else if(Math.random()<.002)ufo=Math.random()<.5?{x:-30,v:90}:{x:W+30,v:-90};
+ if(p.inv<=0)for(const b of eb)if(b.y>H-52&&b.y<H-28&&Math.abs(b.x-p.x)<15){b.y=H+9;hit()}
+ for(const f of fx){f.x+=f.vx*d;f.y+=f.vy*d;f.t-=d}fx=fx.filter(f=>f.t>0);
+ if(!alive.length){wave++;score+=100;newWave()}
+}
+function hit(all){boom(p.x,H-40,'#9df',25);if(all)p.l=0;else p.l--;p.inv=1.6;if(p.l<=0){st='over';if(score>best){best=score;try{localStorage.setItem('ys_best',best)}catch(e){}}}}
+function spr(i,px,py,col){const s=P[i%3];x.fillStyle=col;for(let r=0;r<6;r++)for(let k=0;k<8;k++)if(s[r][k]=='1')x.fillRect(px+k*2.75,py+r*2.75,2.75,2.75)}
+function txt(t,y,sz,col='#cfe8ff'){x.fillStyle=col;x.font='bold '+sz+'px system-ui';x.textAlign='center';x.fillText(t,W/2,y)}
+function draw(t){
+ x.fillStyle='#080a1c';x.fillRect(0,0,W,H);
+ x.fillStyle='#fff';for(const s of stars){s[1]=(s[1]+s[2]*.3)%H;x.globalAlpha=s[2]/2;x.fillRect(s[0],s[1],s[2],s[2])}x.globalAlpha=1;
+ if(st=='menu'){txt('YILDIZ',200,44,'#5ae0ff');txt('SAVUNMASI',245,44,'#ff5a8a');txt('Ok tuşları / sürükle · Boşluk / basılı tut = ateş',310,13);txt('Başlamak için dokun veya Enter',350,16);txt('Rekor: '+best,390,15,'#ffb347');return}
+ for(const i of inv)if(i.a)spr(i.r+(Math.floor(t/500)%2),i.x,i.y,COL[i.r]);
+ if(ufo){x.fillStyle='#ff3b3b';x.beginPath();x.ellipse(ufo.x,32,18,8,0,0,7);x.fill();x.fillStyle='#fff';x.fillRect(ufo.x-4,24,8,4)}
+ x.fillStyle='#9dff6a';for(const b of pb)x.fillRect(b.x-1.5,b.y,3,12);
+ x.fillStyle='#ff8a5a';for(const b of eb)x.fillRect(b.x-1.5,b.y,3,12);
+ for(const f of fx){x.globalAlpha=f.t*2;x.fillStyle=f.col;x.fillRect(f.x,f.y,3,3)}x.globalAlpha=1;
+ if(p.inv<=0||Math.floor(t/100)%2){x.fillStyle='#cfe8ff';x.beginPath();x.moveTo(p.x,H-58);x.lineTo(p.x+16,H-30);x.lineTo(p.x+6,H-34);x.lineTo(p.x-6,H-34);x.lineTo(p.x-16,H-30);x.fill();x.fillStyle='#5ae0ff';x.fillRect(p.x-2,H-48,4,8)}
+ x.textAlign='left';x.font='14px system-ui';x.fillStyle='#cfe8ff';x.fillText('Skor '+score,10,18);x.textAlign='center';x.fillText('Dalga '+wave,W/2,18);x.textAlign='right';x.fillStyle='#ff5a8a';x.fillText('♥'.repeat(Math.max(0,p.l)),W-10,18);
+ if(st=='over'){x.fillStyle='rgba(5,6,15,.8)';x.fillRect(0,0,W,H);txt('OYUN BİTTİ',220,38,'#ff5a8a');txt('Skor: '+score+'  ·  Dalga: '+wave,265,18);txt('Rekor: '+best,295,16,'#ffb347');txt('Tekrar için dokun veya Enter',345,16)}
+}
+let last=0;
+function loop(t){const d=Math.min(.05,(t-last)/1000||0);last=t;if(st=='play')upd(d);draw(t);requestAnimationFrame(loop)}
+function go(){if(st!='play'){start()}}
+addEventListener('keydown',e=>{keys[e.key.length>1?e.key:e.key.toLowerCase()]=1;if(e.key==='Enter')go();if([' ','ArrowLeft','ArrowRight'].includes(e.key))e.preventDefault()});
+addEventListener('keyup',e=>{keys[e.key.length>1?e.key:e.key.toLowerCase()]=0});
+function pos(e){const r=c.getBoundingClientRect();tx=(e.clientX-r.left)/r.width*W}
+c.addEventListener('pointerdown',e=>{pos(e);if(st!='play'){go();return}firing=true});
+c.addEventListener('pointermove',e=>{if(e.buttons||e.pointerType=='touch')pos(e)});
+addEventListener('pointerup',()=>{firing=false});
+requestAnimationFrame(loop);
+<\/script><\/body><\/html>

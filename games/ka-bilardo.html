@@ -1,0 +1,270 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
+<title>Bilardo</title>
+<meta name="description" content="8 top bilardo: düz ya da çizgili toplarını cebe sok, en son siyah 8'i at. Bilgisayara karşı ya da aynı ekranda iki kişi.">
+<meta name="kumbara-tur" content="Spor">
+<meta name="kumbara-boyut" content="w">
+<style>
+  html,body{margin:0;height:100%;overflow:hidden;font-family:"Segoe UI",system-ui,sans-serif;user-select:none;-webkit-user-select:none;touch-action:none}
+  body{display:flex;align-items:center;justify-content:center;background:radial-gradient(circle at 50% 30%,#3a2a1a,#120a04)}
+  canvas{display:block;border-radius:18px;box-shadow:0 20px 50px rgba(0,0,0,.55);margin-top:34px}
+</style>
+<script>window.WG_ESC="addEventListener('keydown',function(e){if(e.code==='Escape'||e.key==='Escape'){try{parent.postMessage('wg-exit','*')}catch(_){}}},true);";addEventListener('keydown',function(e){if(e.code==='Escape'||e.key==='Escape'){try{parent.postMessage('wg-exit','*')}catch(_){}}},true);</script></head>
+<body>
+<canvas id="c"></canvas>
+<script>
+(() => {
+"use strict";
+const W = 960, H = 600, TX = 90, TY = 130, TW = 780, TH = 390, BR = 11, PR = 21;
+const cv = document.getElementById("c"), ctx = cv.getContext("2d");
+let K = 1, DPR = 1;
+function fit() {
+  DPR = Math.min(2, devicePixelRatio || 1);
+  K = Math.min((innerWidth - 16) / W, (innerHeight - 50) / H);
+  cv.width = W * K * DPR; cv.height = H * K * DPR; cv.style.width = W * K + "px"; cv.style.height = H * K + "px";
+}
+addEventListener("resize", fit); fit();
+let AC = null;
+function click(v) { if (!AC) return; try { const o = AC.createOscillator(), g = AC.createGain(), t = AC.currentTime; o.type = "triangle"; o.frequency.setValueAtTime(1800 + Math.random() * 600, t); g.gain.setValueAtTime(Math.min(0.12, v), t); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.04); o.connect(g); g.connect(AC.destination); o.start(t); o.stop(t + 0.05); } catch (e) {} }
+function beep(f, d, type = "triangle", v = 0.05, slide = 0) {
+  if (!AC) return;
+  try { const o = AC.createOscillator(), g = AC.createGain(), t = AC.currentTime; o.type = type; o.frequency.setValueAtTime(f, t);
+    if (slide) o.frequency.exponentialRampToValueAtTime(Math.max(40, f + slide), t + d);
+    g.gain.setValueAtTime(v, t); g.gain.exponentialRampToValueAtTime(0.0001, t + d); o.connect(g); g.connect(AC.destination); o.start(t); o.stop(t + d); } catch (e) {}
+}
+const COLORS = ["#ffffff", "#f5c400", "#1f5fd0", "#e11d2e", "#6a2fb0", "#ff7a00", "#1a8a3a", "#7a1a1a", "#111111"];
+const colOf = n => COLORS[n > 8 ? n - 8 : n];
+const POCKETS = [[TX, TY], [TX + TW / 2, TY - 4], [TX + TW, TY], [TX, TY + TH], [TX + TW / 2, TY + TH + 4], [TX + TW, TY + TH]];
+let balls = [], mode = 0, turn = 0, groups = [null, null], state = "menu", aim = null, angle = 0, power = 0, moving = false, shotInfo = null, msg = "", msgT = 0, t = 0, ballInHand = false, winner = -1, aiT = 0, aiPlan = null, parts = [], potted = [[], []], cueDrag = false;
+function rack() {
+  balls = [{ n: 0, x: TX + TW * 0.25, y: TY + TH / 2, vx: 0, vy: 0, in: false, rot: 0 }];
+  const order = [1, 9, 2, 10, 8, 3, 11, 7, 14, 4, 5, 13, 15, 6, 12];
+  // köşelerde bir düz bir çizgili olsun
+  let k = 0; const fx = TX + TW * 0.72, fy = TY + TH / 2, d = BR * 2 + 0.5;
+  for (let r = 0; r < 5; r++) for (let i = 0; i <= r; i++) balls.push({ n: order[k++], x: fx + r * d * 0.866, y: fy + (i - r / 2) * d, vx: 0, vy: 0, in: false, rot: Math.random() * 6 });
+}
+function start(m) {
+  try { AC = AC || new (window.AudioContext || window.webkitAudioContext)(); AC.resume && AC.resume(); } catch (e) {}
+  mode = m; rack(); turn = 0; groups = [null, null]; potted = [[], []]; state = "play"; winner = -1; ballInHand = false; moving = false; angle = 0; aiPlan = null;
+  say(name(0) + " BAŞLIYOR");
+}
+const name = p => mode === 1 ? (p === 0 ? "1. OYUNCU" : "2. OYUNCU") : (p === 0 ? "SEN" : "BİLGİSAYAR");
+function say(s) { msg = s; msgT = 1.8; }
+const cue = () => balls[0];
+function shoot(a, p) {
+  if (moving || state !== "play") return;
+  const sp = 120 + p * 1500; cue().vx = Math.cos(a) * sp; cue().vy = Math.sin(a) * sp;
+  moving = true; ballInHand = false; shotInfo = { first: null, potted: [], cuePotted: false, rail: false };
+  click(0.05 + p * 0.1); beep(120, 0.05, "square", 0.04);
+}
+function inPocket(b) { for (const [px, py] of POCKETS) if (Math.hypot(b.x - px, b.y - py) < PR) return true; return false; }
+function physics(dt) {
+  const steps = 12, sdt = dt / steps;
+  for (let s = 0; s < steps; s++) {
+    for (const b of balls) {
+      if (b.in) continue;
+      b.x += b.vx * sdt; b.y += b.vy * sdt; b.rot += Math.hypot(b.vx, b.vy) * sdt / BR;
+      const sp = Math.hypot(b.vx, b.vy); if (sp > 0) { const ns = Math.max(0, sp - 110 * sdt - sp * 0.25 * sdt); b.vx *= ns / sp; b.vy *= ns / sp; if (ns < 4) b.vx = b.vy = 0; }
+      if (inPocket(b)) { b.in = true; b.vx = b.vy = 0; potted_(b); continue; }
+      // bantlar (cep ağızlarında bant yok)
+      const nearPocket = POCKETS.some(([px, py]) => Math.hypot(b.x - px, b.y - py) < PR * 1.7);
+      if (!nearPocket) {
+        if (b.x < TX + BR) { b.x = TX + BR; b.vx = Math.abs(b.vx) * 0.78; hitRail(b); }
+        if (b.x > TX + TW - BR) { b.x = TX + TW - BR; b.vx = -Math.abs(b.vx) * 0.78; hitRail(b); }
+        if (b.y < TY + BR) { b.y = TY + BR; b.vy = Math.abs(b.vy) * 0.78; hitRail(b); }
+        if (b.y > TY + TH - BR) { b.y = TY + TH - BR; b.vy = -Math.abs(b.vy) * 0.78; hitRail(b); }
+      } else { // cep ağzında dışarı kaçmasın
+        b.x = Math.max(TX - 6, Math.min(TX + TW + 6, b.x)); b.y = Math.max(TY - 8, Math.min(TY + TH + 8, b.y));
+      }
+    }
+    for (let i = 0; i < balls.length; i++) for (let j = i + 1; j < balls.length; j++) {
+      const a = balls[i], c = balls[j]; if (a.in || c.in) continue;
+      const dx = c.x - a.x, dy = c.y - a.y, d = Math.hypot(dx, dy);
+      if (d < BR * 2 && d > 0) {
+        const nx = dx / d, ny = dy / d, ov = BR * 2 - d; a.x -= nx * ov / 2; a.y -= ny * ov / 2; c.x += nx * ov / 2; c.y += ny * ov / 2;
+        const rv = (c.vx - a.vx) * nx + (c.vy - a.vy) * ny;
+        if (rv < 0) { const j2 = -rv * 0.96; a.vx -= j2 * nx; a.vy -= j2 * ny; c.vx += j2 * nx; c.vy += j2 * ny; click(-rv / 4000);
+          if (shotInfo && shotInfo.first === null) { if (a.n === 0) shotInfo.first = c.n; else if (c.n === 0) shotInfo.first = a.n; } }
+      }
+    }
+  }
+}
+function hitRail(b) { if (shotInfo && shotInfo.first !== null) shotInfo.rail = true; click(Math.hypot(b.vx, b.vy) / 8000); }
+function potted_(b) {
+  beep(160, 0.18, "sine", 0.06, -60);
+  if (!shotInfo) return;
+  if (b.n === 0) shotInfo.cuePotted = true; else shotInfo.potted.push(b.n);
+  for (let i = 0; i < 10; i++) parts.push({ x: b.x, y: b.y, vx: (Math.random() - 0.5) * 120, vy: (Math.random() - 0.5) * 120, t: 0, life: 0.5, c: colOf(b.n) });
+}
+const typeOf = n => n === 8 ? "8" : n < 8 ? "düz" : "çizgili";
+function remaining(p) { const g = groups[p]; if (!g) return 7; return balls.filter(b => !b.in && b.n !== 0 && b.n !== 8 && typeOf(b.n) === g).length; }
+function endShot() {
+  const s = shotInfo; shotInfo = null; const me = turn, op = 1 - turn;
+  let foul = false, keep = false;
+  if (s.cuePotted) foul = true;
+  if (s.first === null) foul = true;
+  else if (groups[me] && s.first !== 8 && typeOf(s.first) !== groups[me]) foul = true;
+  else if (groups[me] && s.first === 8 && remaining(me) > 0) foul = true;
+  else if (!groups[me] && s.first === 8) foul = true;
+  if (s.first !== null && !s.potted.length && !s.rail) foul = true;
+  // 8 topu
+  if (s.potted.includes(8)) {
+    const ok = groups[me] && remaining(me) === 0 && !foul;
+    winner = ok ? me : op; state = "over";
+    say(ok ? name(me) + " KAZANDI!" : "8 ERKEN GİTTİ: " + name(op) + " KAZANDI"); beep(ok ? 880 : 200, 0.6, "triangle", 0.06, ok ? 400 : -100); return;
+  }
+  // grup belirleme
+  const mine = s.potted.filter(n => n !== 8);
+  if (!groups[me] && mine.length && !foul) { groups[me] = typeOf(mine[0]); groups[op] = groups[me] === "düz" ? "çizgili" : "düz"; say(name(me) + ": " + groups[me].toUpperCase() + " TOPLAR"); }
+  for (const n of mine) { const owner = groups[0] ? (typeOf(n) === groups[0] ? 0 : 1) : me; potted[owner].push(n); }
+  if (!foul && mine.some(n => !groups[me] || typeOf(n) === groups[me])) keep = true;
+  if (foul) {
+    say("FAUL! " + name(op) + " TOP ELİNDE");
+    if (s.cuePotted) { const c = cue(); c.in = false; c.x = TX + TW * 0.25; c.y = TY + TH / 2; c.vx = c.vy = 0; }
+    ballInHand = true; turn = op; beep(220, 0.25, "square", 0.04);
+  } else if (!keep) { turn = op; say("SIRA: " + name(op)); }
+  else if (!msgT || msg.indexOf("TOPLAR") < 0) say("GÜZEL! TEKRAR " + name(me));
+  aiPlan = null; aiT = 0.9;
+}
+// Bilgisayar: cebe girebilecek en iyi atışı arar
+function aiShot() {
+  const c = cue(), mine = groups[1];
+  const targets = balls.filter(b => !b.in && b.n !== 0 && (mine ? (remaining(1) === 0 ? b.n === 8 : (b.n !== 8 && typeOf(b.n) === mine)) : b.n !== 8));
+  let best = null;
+  const clear = (x1, y1, x2, y2, skip) => { for (const b of balls) { if (b.in || skip.includes(b)) continue; const ex = x2 - x1, ey = y2 - y1, l2 = ex * ex + ey * ey; let k = ((b.x - x1) * ex + (b.y - y1) * ey) / l2; k = Math.max(0, Math.min(1, k)); if (Math.hypot(x1 + ex * k - b.x, y1 + ey * k - b.y) < BR * 2) return false; } return true; };
+  for (const b of targets) for (const [px, py] of POCKETS) {
+    const dx = px - b.x, dy = py - b.y, dl = Math.hypot(dx, dy), gx = b.x - dx / dl * BR * 2, gy = b.y - dy / dl * BR * 2;
+    const ax = gx - c.x, ay = gy - c.y, al = Math.hypot(ax, ay);
+    const cut = Math.acos(Math.max(-1, Math.min(1, (ax * dx + ay * dy) / (al * dl))));
+    if (cut > 1.2) continue;
+    if (!clear(c.x, c.y, gx, gy, [c, b]) || !clear(b.x, b.y, px, py, [b])) continue;
+    const score = cut * 2 + dl / 400 + al / 600;
+    if (!best || score < best.score) best = { score, a: Math.atan2(ay, ax), p: Math.min(1, 0.25 + (dl + al) / 1300 + cut * 0.15) };
+  }
+  if (!best) { const b = targets[0] || balls.find(x => !x.in && x.n); best = { a: Math.atan2(b.y - c.y, b.x - c.x), p: 0.5 }; }
+  const err = 0.022; return { a: best.a + (Math.random() - 0.5) * err, p: best.p };
+}
+function update(dt) {
+  t += dt; msgT = Math.max(0, msgT - dt);
+  for (const p of parts) { p.t += dt; p.x += p.vx * dt; p.y += p.vy * dt; } parts = parts.filter(p => p.t < p.life);
+  if (state !== "play") return;
+  if (moving) { physics(dt); if (balls.every(b => b.in || (b.vx === 0 && b.vy === 0))) { moving = false; endShot(); } return; }
+  if (mode === 0 && turn === 1) {
+    aiT -= dt;
+    if (ballInHand && aiT < 0.5) { placeCueAI(); ballInHand = false; }
+    if (!aiPlan) aiPlan = aiShot();
+    if (aiPlan) { let d = aiPlan.a - angle; d = Math.atan2(Math.sin(d), Math.cos(d)); angle += d * Math.min(1, dt * 5); }
+    if (aiT <= 0) { power = aiPlan.p; shoot(aiPlan.a, aiPlan.p); power = 0; }
+  }
+}
+function placeCueAI() { const c = cue(); for (let k = 0; k < 40; k++) { const x = TX + 60 + Math.random() * (TW - 120), y = TY + 40 + Math.random() * (TH - 80); if (balls.every(b => b === c || b.in || Math.hypot(b.x - x, b.y - y) > BR * 3)) { c.x = x; c.y = y; break; } } aiPlan = null; aiPlan = aiShot(); }
+// çizim
+function rr(x, y, w, h, r) { ctx.beginPath(); if (ctx.roundRect) ctx.roundRect(x, y, w, h, r); else ctx.rect(x, y, w, h); }
+function text(s, x, y, size, fill = "#fff", align = "center") { ctx.font = `900 ${size}px Segoe UI, sans-serif`; ctx.textAlign = align; ctx.lineJoin = "round"; ctx.strokeStyle = "#1a0d04"; ctx.lineWidth = size / 5; ctx.strokeText(s, x, y); ctx.fillStyle = fill; ctx.fillText(s, x, y); }
+function ball(b, x = b.x, y = b.y, r = BR) {
+  ctx.fillStyle = "rgba(0,0,0,.35)"; ctx.beginPath(); ctx.arc(x + 2, y + 3, r, 0, 6.29); ctx.fill();
+  ctx.save(); ctx.beginPath(); ctx.arc(x, y, r, 0, 6.29); ctx.clip();
+  if (b.n > 8) { ctx.fillStyle = "#fff"; ctx.fillRect(x - r, y - r, r * 2, r * 2); ctx.fillStyle = colOf(b.n); ctx.fillRect(x - r, y - r * 0.55 + Math.sin(b.rot) * r * 0.25, r * 2, r * 1.1); }
+  else { ctx.fillStyle = colOf(b.n); ctx.fillRect(x - r, y - r, r * 2, r * 2); }
+  if (b.n) { ctx.fillStyle = "#fff"; ctx.beginPath(); ctx.arc(x + Math.cos(b.rot) * r * 0.2, y, r * 0.48, 0, 6.29); ctx.fill(); ctx.fillStyle = "#111"; ctx.font = `800 ${r * 0.72}px Segoe UI`; ctx.textAlign = "center"; ctx.fillText(String(b.n), x + Math.cos(b.rot) * r * 0.2, y + r * 0.26); }
+  const g = ctx.createRadialGradient(x - r * 0.4, y - r * 0.4, 1, x, y, r); g.addColorStop(0, "rgba(255,255,255,.7)"); g.addColorStop(0.35, "rgba(255,255,255,0)"); g.addColorStop(1, "rgba(0,0,0,.3)"); ctx.fillStyle = g; ctx.fillRect(x - r, y - r, r * 2, r * 2);
+  ctx.restore();
+}
+function ghost() {
+  // nişan çizgisi: ilk çarpılan topa kadar ve yön
+  const c = cue(), dx = Math.cos(angle), dy = Math.sin(angle);
+  let tMin = 1e9, hit = null;
+  for (const b of balls) { if (b === c || b.in) continue; const fx = b.x - c.x, fy = b.y - c.y, proj = fx * dx + fy * dy; if (proj <= 0) continue; const perp = Math.abs(fx * dy - fy * dx); if (perp > BR * 2) continue; const tt = proj - Math.sqrt(4 * BR * BR - perp * perp); if (tt < tMin) { tMin = tt; hit = b; } }
+  let ex, ey;
+  if (hit) { ex = c.x + dx * tMin; ey = c.y + dy * tMin; }
+  else { const tx = dx > 0 ? (TX + TW - BR - c.x) / dx : dx < 0 ? (TX + BR - c.x) / dx : 1e9, ty = dy > 0 ? (TY + TH - BR - c.y) / dy : dy < 0 ? (TY + BR - c.y) / dy : 1e9; const m = Math.min(tx, ty); ex = c.x + dx * m; ey = c.y + dy * m; }
+  ctx.strokeStyle = "rgba(255,255,255,.7)"; ctx.setLineDash([6, 6]); ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(c.x, c.y); ctx.lineTo(ex, ey); ctx.stroke(); ctx.setLineDash([]);
+  ctx.strokeStyle = "rgba(255,255,255,.8)"; ctx.beginPath(); ctx.arc(ex, ey, BR, 0, 6.29); ctx.stroke();
+  if (hit) { const nx = hit.x - ex, ny = hit.y - ey, l = Math.hypot(nx, ny); ctx.strokeStyle = "rgba(255,210,63,.85)"; ctx.lineWidth = 2.5; ctx.beginPath(); ctx.moveTo(hit.x, hit.y); ctx.lineTo(hit.x + nx / l * 60, hit.y + ny / l * 60); ctx.stroke(); }
+}
+const BTN = [];
+function draw() {
+  ctx.setTransform(DPR * K, 0, 0, DPR * K, 0, 0);
+  ctx.fillStyle = "#24160a"; ctx.fillRect(0, 0, W, H);
+  // masa
+  rr(TX - 44, TY - 44, TW + 88, TH + 88, 30); const wood = ctx.createLinearGradient(0, TY - 44, 0, TY + TH + 44); wood.addColorStop(0, "#8a4f1c"); wood.addColorStop(0.5, "#6b3a12"); wood.addColorStop(1, "#4a2408"); ctx.fillStyle = wood; ctx.fill();
+  rr(TX - 20, TY - 20, TW + 40, TH + 40, 16); ctx.fillStyle = "#0d6b3a"; ctx.fill();
+  const felt = ctx.createRadialGradient(TX + TW / 2, TY + TH / 2, 40, TX + TW / 2, TY + TH / 2, TW * 0.7); felt.addColorStop(0, "#1fa45a"); felt.addColorStop(1, "#0f7a3e"); ctx.fillStyle = felt; ctx.fillRect(TX, TY, TW, TH);
+  for (const [x, y] of [[TX + TW / 4, TY - 32], [TX + TW * 3 / 4, TY - 32], [TX + TW / 4, TY + TH + 32], [TX + TW * 3 / 4, TY + TH + 32]]) { ctx.fillStyle = "#e9d8a6"; ctx.beginPath(); ctx.arc(x, y, 4, 0, 6.29); ctx.fill(); }
+  ctx.strokeStyle = "rgba(255,255,255,.15)"; ctx.beginPath(); ctx.moveTo(TX + TW * 0.25, TY); ctx.lineTo(TX + TW * 0.25, TY + TH); ctx.stroke();
+  for (const [x, y] of POCKETS) { ctx.fillStyle = "#050505"; ctx.beginPath(); ctx.arc(x, y, PR, 0, 6.29); ctx.fill(); ctx.strokeStyle = "#3a2008"; ctx.lineWidth = 4; ctx.stroke(); }
+  for (const b of balls) if (!b.in) ball(b);
+  for (const p of parts) { ctx.globalAlpha = Math.max(0, 1 - p.t / p.life); ctx.fillStyle = p.c; ctx.fillRect(p.x - 2, p.y - 2, 4, 4); } ctx.globalAlpha = 1;
+  const myTurn = state === "play" && !moving && (mode === 1 || turn === 0);
+  if (state === "play" && !moving && !cue().in) {
+    if (myTurn || (mode === 0 && turn === 1)) ghost();
+    // isteka
+    const c = cue(), back = 18 + power * 90 + (aim && aim.charging ? 0 : 0);
+    ctx.save(); ctx.translate(c.x, c.y); ctx.rotate(angle + Math.PI);
+    const st = ctx.createLinearGradient(0, -4, 0, 4); st.addColorStop(0, "#f2d8a0"); st.addColorStop(1, "#a0702a");
+    ctx.fillStyle = "rgba(0,0,0,.3)"; ctx.fillRect(back + 4, -1, 360, 9);
+    ctx.fillStyle = st; ctx.beginPath(); ctx.moveTo(back, -3); ctx.lineTo(back + 380, -6); ctx.lineTo(back + 380, 6); ctx.lineTo(back, 3); ctx.fill();
+    ctx.fillStyle = "#1b1b1b"; ctx.fillRect(back + 250, -5.2, 130, 10.4); ctx.fillStyle = "#e11d2e"; ctx.fillRect(back + 244, -5, 6, 10); ctx.fillStyle = "#4a8adf"; ctx.fillRect(back, -3, 6, 6);
+    ctx.restore();
+    if (ballInHand && myTurn) { ctx.strokeStyle = `rgba(255,210,63,${0.5 + Math.sin(t * 6) * 0.4})`; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(c.x, c.y, BR + 7, 0, 6.29); ctx.stroke(); }
+  }
+  // güç çubuğu
+  if (state === "play") { rr(W - 52, TY, 20, TH, 10); ctx.fillStyle = "rgba(0,0,0,.4)"; ctx.fill(); const h = TH * power; rr(W - 52, TY + TH - h, 20, h, 10); ctx.fillStyle = power > 0.8 ? "#e11d2e" : "#ffd23f"; ctx.fill(); ctx.fillStyle = "#e9d8a6"; ctx.font = "800 10px Segoe UI"; ctx.textAlign = "center"; ctx.fillText("GÜÇ", W - 42, TY - 8); }
+  // oyuncu panelleri
+  for (let p = 0; p < 2; p++) {
+    const x = p === 0 ? 30 : W - 330, y = 18;
+    rr(x, y, 300, 62, 16); ctx.fillStyle = turn === p && state === "play" ? "rgba(255,210,63,.95)" : "rgba(255,255,255,.12)"; ctx.fill();
+    ctx.fillStyle = turn === p && state === "play" ? "#3a2400" : "#e9d8a6"; ctx.font = "900 15px Segoe UI"; ctx.textAlign = "left"; ctx.fillText(name(p) + (groups[p] ? " · " + groups[p].toUpperCase() : ""), x + 14, y + 22);
+    const mine = groups[p] ? (groups[p] === "düz" ? [1, 2, 3, 4, 5, 6, 7] : [9, 10, 11, 12, 13, 14, 15]) : [];
+    mine.forEach((n, i) => { const b = balls.find(q => q.n === n); ctx.globalAlpha = b && b.in ? 0.25 : 1; ball({ n, rot: 0 }, x + 24 + i * 26, y + 44, 10); ctx.globalAlpha = 1; });
+    if (groups[p] && remaining(p) === 0) ball({ n: 8, rot: 0 }, x + 24 + 7 * 26, y + 44, 10);
+  }
+  if (msgT > 0 && state === "play") { ctx.globalAlpha = Math.min(1, msgT * 3); text(msg, W / 2, TY + TH + 64, 22, "#ffd23f"); ctx.globalAlpha = 1; }
+  if (state === "play" && myTurn && !aim) { ctx.fillStyle = "rgba(233,216,166,.8)"; ctx.font = "700 13px Segoe UI"; ctx.textAlign = "center"; ctx.fillText(ballInHand ? "Beyaz top elinde: sürükleyip yerleştir. Sonra nişan al, geri çek ve bırak." : "Fareyle nişan al  ·  bas, geri çek, bırak  ·  ya da sol/sağ ok + boşluk", W / 2, H - 16); }
+  BTN.length = 0;
+  if (state === "menu" || state === "over") {
+    ctx.fillStyle = "rgba(20,10,2,.72)"; ctx.fillRect(0, 0, W, H);
+    if (state === "menu") { text("BİLARDO", W / 2, 180, 76, "#ffd23f"); ctx.fillStyle = "#f1e4c0"; ctx.font = "700 16px Segoe UI"; ctx.textAlign = "center"; ["İlk soktuğun top grubunu belirler: düz (1-7) ya da çizgili (9-15).", "Kendi toplarını bitir, en son siyah 8'i sok.", "Beyaz top cebe girerse ya da yanlış topa vurursan faul: rakibin topu eline alır."].forEach((l, i) => ctx.fillText(l, W / 2, 230 + i * 28)); }
+    else { text(winner === 0 ? (mode === 0 ? "KAZANDIN!" : "1. OYUNCU KAZANDI") : (mode === 0 ? "BİLGİSAYAR KAZANDI" : "2. OYUNCU KAZANDI"), W / 2, 200, 52, "#ffd23f"); ctx.fillStyle = "#f1e4c0"; ctx.font = "800 17px Segoe UI"; ctx.textAlign = "center"; ctx.fillText(msg, W / 2, 245); }
+    [["BİLGİSAYARA KARŞI", 0], ["2 KİŞİ", 1]].forEach(([l, m], i) => { const x = W / 2 - 250 + i * 260, y = 340; BTN.push({ x, y, w: 240, h: 58, m }); rr(x, y, 240, 58, 29); ctx.fillStyle = i ? "#e11d2e" : "#ffd23f"; ctx.fill(); ctx.fillStyle = i ? "#fff" : "#3a2400"; ctx.font = "900 18px Segoe UI"; ctx.textAlign = "center"; ctx.fillText(l, x + 120, y + 36); });
+  }
+}
+let last = performance.now();
+function loop(now) { const dt = Math.min(0.033, (now - last) / 1000); last = now; update(dt); draw(); requestAnimationFrame(loop); }
+requestAnimationFrame(loop);
+function toG(e) { const r = cv.getBoundingClientRect(); return { x: (e.clientX - r.left) / r.width * W, y: (e.clientY - r.top) / r.height * H }; }
+const human = () => state === "play" && !moving && (mode === 1 || turn === 0);
+function placeOk(x, y) { return x > TX + BR && x < TX + TW - BR && y > TY + BR && y < TY + TH - BR && balls.every(b => b.n === 0 || b.in || Math.hypot(b.x - x, b.y - y) > BR * 2.1); }
+cv.addEventListener("pointerdown", e => {
+  const p = toG(e);
+  if (state !== "play") { for (const b of BTN) if (p.x >= b.x && p.x <= b.x + b.w && p.y >= b.y && p.y <= b.y + b.h) start(b.m); return; }
+  if (!human()) return;
+  const c = cue();
+  if (ballInHand && Math.hypot(p.x - c.x, p.y - c.y) < 30) { cueDrag = true; try { cv.setPointerCapture(e.pointerId); } catch (_) {} return; }
+  angle = Math.atan2(p.y - c.y, p.x - c.x);
+  aim = { sx: p.x, sy: p.y, a: angle, charging: true }; power = 0;
+  try { cv.setPointerCapture(e.pointerId); } catch (_) {}
+});
+cv.addEventListener("pointermove", e => {
+  const p = toG(e);
+  if (!human()) return;
+  const c = cue();
+  if (cueDrag) { if (placeOk(p.x, p.y)) { c.x = p.x; c.y = p.y; } return; }
+  if (aim) { const dx = p.x - aim.sx, dy = p.y - aim.sy; const pull = -(dx * Math.cos(aim.a) + dy * Math.sin(aim.a)); power = Math.max(0, Math.min(1, pull / 200)); }
+  else if (e.pointerType === "mouse") angle = Math.atan2(p.y - c.y, p.x - c.x);
+});
+cv.addEventListener("pointerup", () => { if (cueDrag) { cueDrag = false; return; } if (!aim) return; const a = aim; aim = null; if (power > 0.03) shoot(a.a, power); power = 0; });
+let kp = 0;
+addEventListener("keydown", e => {
+  if (!human()) return;
+  if (e.code === "ArrowLeft") angle -= e.shiftKey ? 0.002 : 0.02; if (e.code === "ArrowRight") angle += e.shiftKey ? 0.002 : 0.02;
+  if (e.code === "Space") { e.preventDefault(); kp = Math.min(1, kp + 0.04); power = kp; }
+});
+addEventListener("keyup", e => { if (e.code === "Space" && human() && kp > 0) { shoot(angle, kp); kp = 0; power = 0; } });
+})();
+</script>
+</body>
+</html>

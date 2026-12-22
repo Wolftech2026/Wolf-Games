@@ -1,0 +1,26 @@
+<!DOCTYPE html><html><head><meta charset="utf-8"><title>Balon Patlat</title><meta name="description" content="30 saniyede olabildiğince çok balon patlat."><style>
+html,body{margin:0;height:100%;overflow:hidden;background:linear-gradient(#7fd3ff,#d9f3ff);font-family:sans-serif;user-select:none}
+#hud{position:fixed;top:44px;left:0;right:0;display:flex;justify-content:space-between;padding:0 18px;font-size:24px;font-weight:bold;color:#1d2340}
+#msg{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;font-size:28px;color:#1d2340;text-align:center}
+#msg button{margin-top:16px;font-size:22px;padding:12px 28px;border:0;border-radius:999px;background:#e11d2e;color:#fff;cursor:pointer}
+canvas{display:block}</style><script>window.WG_ESC="addEventListener('keydown',function(e){if(e.code==='Escape'||e.key==='Escape'){try{parent.postMessage('wg-exit','*')}catch(_){}}},true);";addEventListener('keydown',function(e){if(e.code==='Escape'||e.key==='Escape'){try{parent.postMessage('wg-exit','*')}catch(_){}}},true);</script></head><body>
+<canvas id="c"></canvas><div id="hud"><span id="s">Puan: 0</span><span id="t">Süre: 30</span></div>
+<div id="msg"><div><b>Balon Patlat</b><br><small>30 saniyede olabildiğince çok balon patlat!</small></div><button id="go">Başla</button></div>
+<script>
+const c=document.getElementById('c'),x=c.getContext('2d');let W,H,b=[],score=0,time=30,run=false,last=0,spawn=0,pops=[];
+function fit(){W=c.width=innerWidth;H=c.height=innerHeight}addEventListener('resize',fit);fit();
+const cols=['#ff5a7a','#ffb03b','#3bd16f','#3b8bff','#a35aff','#ff7ad9'];
+function add(){const r=22+Math.random()*22;b.push({x:r+Math.random()*(W-2*r),y:H+r,r,v:60+Math.random()*90+(30-time)*4,c:cols[Math.random()*cols.length|0],w:Math.random()*6})}
+function draw(dt){x.clearRect(0,0,W,H);for(const o of b){o.y-=o.v*dt;o.w+=dt*2;const ox=o.x+Math.sin(o.w)*6;
+x.strokeStyle='#555';x.beginPath();x.moveTo(ox,o.y+o.r);x.lineTo(ox,o.y+o.r+30);x.stroke();
+x.fillStyle=o.c;x.beginPath();x.ellipse(ox,o.y,o.r*.85,o.r,0,0,7);x.fill();x.fillStyle='rgba(255,255,255,.5)';x.beginPath();x.ellipse(ox-o.r*.3,o.y-o.r*.35,o.r*.18,o.r*.28,0,0,7);x.fill();o.dx=ox}
+b=b.filter(o=>o.y>-o.r*2);
+for(const p of pops){p.t+=dt;x.globalAlpha=Math.max(0,1-p.t*2);x.fillStyle=p.c;x.font='bold 22px sans-serif';x.fillText('+1',p.x-10,p.y-p.t*60);x.globalAlpha=1}pops=pops.filter(p=>p.t<.5)}
+function loop(ts){const dt=Math.min(.05,(ts-last)/1000||0);last=ts;if(run){time-=dt;spawn-=dt;if(spawn<=0){add();spawn=Math.max(.25,.7-(30-time)*.015)}
+document.getElementById('t').textContent='Süre: '+Math.ceil(Math.max(0,time));if(time<=0)end()}draw(dt);requestAnimationFrame(loop)}
+function hit(px,py){if(!run)return;for(let i=b.length-1;i>=0;i--){const o=b[i];if(Math.hypot(px-(o.dx||o.x),py-o.y)<o.r){pops.push({x:px,y:py,t:0,c:o.c});b.splice(i,1);score++;document.getElementById('s').textContent='Puan: '+score;return}}}
+c.addEventListener('pointerdown',e=>hit(e.clientX,e.clientY));
+function start(){score=0;time=30;b=[];run=true;document.getElementById('s').textContent='Puan: 0';document.getElementById('msg').style.display='none'}
+function end(){run=false;const m=document.getElementById('msg');m.innerHTML='<div>Süre bitti!<br><b>'+score+'</b> balon patlattın</div><button id="go">Tekrar oyna</button>';m.style.display='flex';document.getElementById('go').onclick=start}
+document.getElementById('go').onclick=start;requestAnimationFrame(loop);
+</script></body></html>

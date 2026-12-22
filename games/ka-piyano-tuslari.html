@@ -1,0 +1,140 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
+<title>Piyano Tuşları</title>
+<meta name="description" content="Siyah tuşlara sırayla dokun, melodi çalsın. Beyaza basma, tuş kaçırma! Daha Dün Annemizin, Neşeye Övgü, Für Elise ve daha fazlası; her turda hızlanır.">
+<meta name="kumbara-tur" content="Arcade">
+<meta name="kumbara-boyut" content="m">
+<style>
+  html,body{margin:0;height:100%;overflow:hidden;font-family:"Segoe UI",system-ui,sans-serif;user-select:none;-webkit-user-select:none;touch-action:none}
+  body{display:flex;align-items:center;justify-content:center;background:radial-gradient(circle at 50% 25%,#5a6cff,#141a4a)}
+  canvas{display:block;border-radius:18px;box-shadow:0 20px 50px rgba(0,0,0,.5);margin-top:34px}
+</style>
+<script>window.WG_ESC="addEventListener('keydown',function(e){if(e.code==='Escape'||e.key==='Escape'){try{parent.postMessage('wg-exit','*')}catch(_){}}},true);";addEventListener('keydown',function(e){if(e.code==='Escape'||e.key==='Escape'){try{parent.postMessage('wg-exit','*')}catch(_){}}},true);</script></head>
+<body>
+<canvas id="c"></canvas>
+<script>
+(() => {
+"use strict";
+const W = 480, H = 780, LANES = 4, LW = W / LANES, RH = 180;
+const cv = document.getElementById("c"), ctx = cv.getContext("2d");
+let K = 1, DPR = 1;
+function fit() {
+  DPR = Math.min(2, devicePixelRatio || 1);
+  K = Math.min((innerWidth - 16) / W, (innerHeight - 50) / H);
+  cv.width = W * K * DPR; cv.height = H * K * DPR; cv.style.width = W * K + "px"; cv.style.height = H * K + "px";
+}
+addEventListener("resize", fit); fit();
+let AC = null, master = null;
+function audio() { try { AC = AC || new (window.AudioContext || window.webkitAudioContext)(); AC.resume && AC.resume(); if (!master) { master = AC.createGain(); master.gain.value = 0.5; master.connect(AC.destination); } } catch (e) {} }
+const NOTE = { C: 0, "C#": 1, D: 2, "D#": 3, E: 4, F: 5, "F#": 6, G: 7, "G#": 8, A: 9, "A#": 10, B: 11 };
+function freq(n) { const m = n.match(/^([A-G]#?)(\d)$/); return 440 * Math.pow(2, (NOTE[m[1]] + (+m[2] + 1) * 12 - 69) / 12); }
+function piano(n, v = 0.5) {
+  if (!AC) return; const f = freq(n), t = AC.currentTime;
+  try {
+    const g = AC.createGain(); g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(v, t + 0.008); g.gain.exponentialRampToValueAtTime(v * 0.35, t + 0.25); g.gain.exponentialRampToValueAtTime(0.0001, t + 1.6);
+    const lp = AC.createBiquadFilter(); lp.type = "lowpass"; lp.frequency.setValueAtTime(Math.min(8000, f * 8), t); lp.frequency.exponentialRampToValueAtTime(Math.max(300, f * 2), t + 0.8);
+    g.connect(lp); lp.connect(master);
+    [[1, "triangle", 0.6], [2, "sine", 0.25], [3, "sine", 0.1], [1.003, "sawtooth", 0.05]].forEach(([m, ty, a]) => { const o = AC.createOscillator(), og = AC.createGain(); o.type = ty; o.frequency.value = f * m; og.gain.value = a; o.connect(og); og.connect(g); o.start(t); o.stop(t + 1.7); });
+  } catch (e) {}
+}
+function buzz() { if (!AC) return; try { const o = AC.createOscillator(), g = AC.createGain(), t = AC.currentTime; o.type = "sawtooth"; o.frequency.setValueAtTime(110, t); o.frequency.exponentialRampToValueAtTime(55, t + 0.5); g.gain.setValueAtTime(0.12, t); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.6); o.connect(g); g.connect(master); o.start(t); o.stop(t + 0.6); } catch (e) {} }
+const SONGS = [
+  { name: "Daha Dün Annemizin", sp: 2.6, notes: "C4 C4 G4 G4 A4 A4 G4 F4 F4 E4 E4 D4 D4 C4 G4 G4 F4 F4 E4 E4 D4 G4 G4 F4 F4 E4 E4 D4 C4 C4 G4 G4 A4 A4 G4 F4 F4 E4 E4 D4 D4 C4" },
+  { name: "Tembel Çocuk", sp: 2.8, notes: "C4 D4 E4 C4 C4 D4 E4 C4 E4 F4 G4 E4 F4 G4 G4 A4 G4 F4 E4 C4 G4 A4 G4 F4 E4 C4 C4 G3 C4 C4 G3 C4" },
+  { name: "Neşeye Övgü", sp: 3.0, notes: "E4 E4 F4 G4 G4 F4 E4 D4 C4 C4 D4 E4 E4 D4 D4 E4 E4 F4 G4 G4 F4 E4 D4 C4 C4 D4 E4 D4 C4 C4 D4 D4 E4 C4 D4 E4 F4 E4 C4 D4 E4 F4 E4 D4 C4 D4 G3 E4 E4 F4 G4 G4 F4 E4 D4 C4 C4 D4 E4 D4 C4 C4" },
+  { name: "Jingle Bells", sp: 3.3, notes: "E4 E4 E4 E4 E4 E4 E4 G4 C4 D4 E4 F4 F4 F4 F4 F4 E4 E4 E4 E4 D4 D4 E4 D4 G4 E4 E4 E4 E4 E4 E4 E4 G4 C4 D4 E4 F4 F4 F4 F4 F4 E4 E4 E4 G4 G4 F4 D4 C4" },
+  { name: "Für Elise", sp: 3.6, notes: "E5 D#5 E5 D#5 E5 B4 D5 C5 A4 C4 E4 A4 B4 E4 G#4 B4 C5 E4 E5 D#5 E5 D#5 E5 B4 D5 C5 A4 C4 E4 A4 B4 E4 C5 B4 A4" }
+];
+let song = 0, notes = [], rows = [], next = 0, scroll = 0, speed = 0, state = "menu", started = false, t = 0, score = 0, loop = 0, failLane = -1, failRow = -1, failT = 0, best = {}, parts = [], back = 0, combo = 0, rips = [];
+try { best = JSON.parse(localStorage.getItem("piyano_best") || "{}"); } catch (e) {}
+function makeRows(n) { let last = -1; for (let i = 0; i < n; i++) { let l; const k = rows.length; const up = k > 0 ? freq(notes[k % notes.length]) >= freq(notes[(k - 1) % notes.length]) : true; do { l = Math.floor(Math.random() * LANES); } while (l === last || (Math.random() < 0.5 && last >= 0 && (up ? l < last : l > last))); last = l; rows.push({ lane: l, hit: false, t: 0 }); } }
+function start(s) {
+  audio(); song = s; notes = SONGS[s].notes.split(" "); rows = []; makeRows(notes.length * 1 + 8);
+  next = 0; scroll = 0; speed = SONGS[s].sp; state = "play"; started = false; score = 0; loop = 0; failLane = -1; parts = []; back = 0; combo = 0; rips = [];
+}
+// satır i ekranda: alt kenar y = H - 60 - (i*RH - scroll)
+const rowY = i => H - 40 - (i + 1) * RH + scroll;
+function fail(lane, row) { state = "fail"; failLane = lane; failRow = row; failT = 0; buzz(); const k = SONGS[song].name; if (!best[k] || score > best[k]) { best[k] = score; try { localStorage.setItem("piyano_best", JSON.stringify(best)); } catch (e) {} } }
+function tap(lane, y) {
+  if (state !== "play") return;
+  const r = rows[next], ry = rowY(next);
+  if (r.lane === lane && y > ry - 40 && y < ry + RH + 60) {
+    r.hit = true; r.t = 0; piano(notes[next % notes.length], 0.55); score++; combo++; next++;
+    rips.push({ x: lane * LW + LW / 2, y: Math.min(y, H - 60), t: 0 });
+    if (!started) started = true;
+    if (next % notes.length === 0) { loop++; speed *= 1.18; parts.push({ txt: loop + ". TUR TAMAM! HIZLANIYOR", t: 0 }); }
+    if (rows.length - next < 12) makeRows(notes.length);
+    return;
+  }
+  // yanlış yere basıldı: hangi satırdaysa onu göster
+  let row = next; for (let i = next; i < next + 6; i++) { const yy = rowY(i); if (y >= yy && y < yy + RH) { row = i; break; } }
+  fail(lane, row);
+}
+function update(dt) {
+  t += dt; for (const p of parts) p.t += dt; parts = parts.filter(p => p.t < 1.6);
+  for (const r of rips) r.t += dt * 3; rips = rips.filter(r => r.t < 1);
+  for (const r of rows) if (r.hit) r.t += dt;
+  if (state === "fail") { failT += dt; if (failLane >= 0 && failT > 1.2) state = "over"; return; }
+  if (state === "miss") { failT += dt; scroll += (back - scroll) * Math.min(1, dt * 10); if (failT > 1.4) state = "over"; return; }
+  if (state !== "play" || !started) return;
+  scroll += speed * RH * dt * (1 + Math.min(1, score / 160) * 0.35);
+  // kaçırılan tuş
+  if (rowY(next) > H - 40) { state = "miss"; failLane = rows[next].lane; failRow = next; failT = 0; back = scroll - (rowY(next) - (H - 40 - RH * 1.1)); buzz(); const k = SONGS[song].name; if (!best[k] || score > best[k]) { best[k] = score; try { localStorage.setItem("piyano_best", JSON.stringify(best)); } catch (e) {} } }
+}
+function rr(x, y, w, h, r) { ctx.beginPath(); if (ctx.roundRect) ctx.roundRect(x, y, w, h, r); else ctx.rect(x, y, w, h); }
+function text(s, x, y, size, fill = "#fff", align = "center") { ctx.font = `900 ${size}px Segoe UI, sans-serif`; ctx.textAlign = align; ctx.lineJoin = "round"; ctx.strokeStyle = "#0a0e30"; ctx.lineWidth = size / 5; ctx.strokeText(s, x, y); ctx.fillStyle = fill; ctx.fillText(s, x, y); }
+const BTN = [];
+function draw() {
+  ctx.setTransform(DPR * K, 0, 0, DPR * K, 0, 0);
+  ctx.fillStyle = "#fbfbff"; ctx.fillRect(0, 0, W, H);
+  ctx.strokeStyle = "#d5d9ee"; ctx.lineWidth = 2; for (let i = 1; i < LANES; i++) { ctx.beginPath(); ctx.moveTo(i * LW, 0); ctx.lineTo(i * LW, H); ctx.stroke(); }
+  BTN.length = 0;
+  if (state !== "menu") {
+    for (let i = Math.max(0, next - 3); i < rows.length; i++) {
+      const y = rowY(i); if (y > H) continue; if (y + RH < -RH) break;
+      const r = rows[i], x = r.lane * LW;
+      if (r.hit) { const a = Math.max(0, 1 - r.t * 2.5); ctx.fillStyle = `rgba(90,108,255,${0.25 * a + 0.12})`; ctx.fillRect(x + 1, y + 1, LW - 2, RH - 2); continue; }
+      const isFail = (state === "miss" || state === "fail") && i === failRow && r.lane === failLane;
+      const g = ctx.createLinearGradient(0, y, 0, y + RH); g.addColorStop(0, "#2a2f4a"); g.addColorStop(1, "#0d0f1c");
+      ctx.fillStyle = isFail && Math.floor(failT * 8) % 2 ? "#e11d2e" : g; ctx.fillRect(x + 1, y + 1, LW - 2, RH - 2);
+      ctx.fillStyle = "rgba(255,255,255,.08)"; ctx.fillRect(x + 6, y + 6, LW - 12, 8);
+      if (i === 0 && !started && state === "play") { ctx.fillStyle = "#ffd23f"; ctx.font = "900 22px Segoe UI"; ctx.textAlign = "center"; ctx.fillText("BAŞLA", x + LW / 2, y + RH / 2 + 8); }
+    }
+    if (state === "fail" && failLane >= 0) { const y = rowY(failRow); if (rows[failRow] && rows[failRow].lane !== failLane) { ctx.fillStyle = Math.floor(failT * 8) % 2 ? "#e11d2e" : "rgba(225,29,46,.4)"; ctx.fillRect(failLane * LW + 1, y + 1, LW - 2, RH - 2); } }
+    for (const r of rips) { ctx.strokeStyle = `rgba(90,108,255,${1 - r.t})`; ctx.lineWidth = 4; ctx.beginPath(); ctx.arc(r.x, r.y, 20 + r.t * 60, 0, 6.29); ctx.stroke(); }
+    text(String(score), W / 2, 70, 54, "#e11d2e");
+    ctx.fillStyle = "#6a72a8"; ctx.font = "800 12px Segoe UI"; ctx.textAlign = "center"; ctx.fillText(SONGS[song].name.toUpperCase() + (loop ? "  ·  " + (loop + 1) + ". TUR" : ""), W / 2, 94);
+    for (const p of parts) { ctx.globalAlpha = Math.min(1, (1.6 - p.t) * 2); text(p.txt, W / 2, 150, 22, "#ffd23f"); ctx.globalAlpha = 1; }
+  }
+  if (state === "menu" || state === "over") {
+    ctx.fillStyle = "rgba(20,26,74,.9)"; ctx.fillRect(0, 0, W, H);
+    if (state === "menu") { text("PİYANO", W / 2, 110, 60, "#ffd23f"); text("TUŞLARI", W / 2, 166, 44, "#fff"); ctx.fillStyle = "#cfd4ff"; ctx.font = "700 14px Segoe UI"; ctx.textAlign = "center"; ctx.fillText("Siyah tuşlara alttan başlayarak sırayla dokun.", W / 2, 202); ctx.fillText("Beyaza basma, tuş kaçırma! Klavyede D F J K da olur.", W / 2, 224); }
+    else { text(score + " TUŞ", W / 2, 120, 54, "#ffd23f"); const st = loop >= 3 ? 3 : loop; for (let i = 0; i < 3; i++) { ctx.save(); ctx.translate(W / 2 - 54 + i * 54, 168); ctx.fillStyle = i < st ? "#ffd23f" : "rgba(255,255,255,.2)"; ctx.beginPath(); for (let k = 0; k < 10; k++) { const r = k % 2 ? 9 : 21, a = -Math.PI / 2 + k * Math.PI / 5; ctx.lineTo(Math.cos(a) * r, Math.sin(a) * r); } ctx.fill(); ctx.restore(); } ctx.fillStyle = "#cfd4ff"; ctx.font = "700 13px Segoe UI"; ctx.textAlign = "center"; ctx.fillText("Şarkıyı her bitirişin bir yıldız. Tekrar dene ya da başka şarkı seç:", W / 2, 218); }
+    SONGS.forEach((s, i) => { const y = 250 + i * 86; BTN.push({ x: 40, y, w: W - 80, h: 72, i }); rr(40, y, W - 80, 72, 18); ctx.fillStyle = i === song && state === "over" ? "#ffd23f" : "rgba(255,255,255,.95)"; ctx.fill();
+      ctx.fillStyle = "#141a4a"; ctx.font = "900 19px Segoe UI"; ctx.textAlign = "left"; ctx.fillText(s.name, 62, y + 32);
+      ctx.fillStyle = "#6a72a8"; ctx.font = "700 12px Segoe UI"; ctx.fillText(["Çok kolay", "Kolay", "Orta", "Orta", "Zor"][i] + "  ·  " + s.notes.split(" ").length + " nota" + (best[s.name] ? "  ·  en iyi " + best[s.name] : ""), 62, y + 54);
+      ctx.fillStyle = "#141a4a"; ctx.beginPath(); ctx.moveTo(W - 78, y + 24); ctx.lineTo(W - 58, y + 36); ctx.lineTo(W - 78, y + 48); ctx.fill(); });
+  }
+}
+let last = performance.now();
+function frame(now) { const dt = Math.min(0.033, (now - last) / 1000); last = now; update(dt); draw(); requestAnimationFrame(frame); }
+requestAnimationFrame(frame);
+function toG(e) { const r = cv.getBoundingClientRect(); return { x: (e.clientX - r.left) / r.width * W, y: (e.clientY - r.top) / r.height * H }; }
+cv.addEventListener("pointerdown", e => {
+  const p = toG(e);
+  if (state === "menu" || state === "over") { for (const b of BTN) if (p.x >= b.x && p.x <= b.x + b.w && p.y >= b.y && p.y <= b.y + b.h) start(b.i); return; }
+  tap(Math.min(LANES - 1, Math.floor(p.x / LW)), p.y);
+});
+const KEYS = { KeyD: 0, KeyF: 1, KeyJ: 2, KeyK: 3 };
+addEventListener("keydown", e => {
+  if (e.repeat) return;
+  if (KEYS[e.code] !== undefined && state === "play") { const r = rows[next]; tap(KEYS[e.code], KEYS[e.code] === r.lane ? rowY(next) + RH / 2 : rowY(next) + RH / 2); }
+  if ((e.code === "Space" || e.code === "Enter") && (state === "menu" || state === "over")) start(song);
+});
+})();
+</script>
+</body>
+</html>

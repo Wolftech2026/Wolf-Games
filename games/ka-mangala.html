@@ -1,0 +1,181 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
+<title>Mangala</title>
+<meta name="description" content="Geleneksel Türk zekâ oyunu Mangala. Taşları dağıt, son taşı hazinene düşürüp tekrar oyna, rakibin kuyusunu çift yapıp taşları kap! Bilgisayara karşı ya da iki kişi.">
+<meta name="kumbara-tur" content="Strateji">
+<meta name="kumbara-boyut" content="w">
+<style>
+  html,body{margin:0;height:100%;overflow:hidden;font-family:"Segoe UI",system-ui,sans-serif;user-select:none;-webkit-user-select:none;touch-action:none}
+  body{display:flex;align-items:center;justify-content:center;background:radial-gradient(circle at 50% 30%,#7a4a1a,#1a0c02)}
+  canvas{display:block;border-radius:18px;box-shadow:0 20px 50px rgba(0,0,0,.55);margin-top:34px}
+</style>
+<script>window.WG_ESC="addEventListener('keydown',function(e){if(e.code==='Escape'||e.key==='Escape'){try{parent.postMessage('wg-exit','*')}catch(_){}}},true);";addEventListener('keydown',function(e){if(e.code==='Escape'||e.key==='Escape'){try{parent.postMessage('wg-exit','*')}catch(_){}}},true);</script></head>
+<body>
+<canvas id="c"></canvas>
+<script>
+(() => {
+"use strict";
+const W = 960, H = 560;
+const cv = document.getElementById("c"), ctx = cv.getContext("2d");
+let K = 1, DPR = 1;
+function fit() {
+  DPR = Math.min(2, devicePixelRatio || 1);
+  K = Math.min((innerWidth - 16) / W, (innerHeight - 50) / H);
+  cv.width = W * K * DPR; cv.height = H * K * DPR; cv.style.width = W * K + "px"; cv.style.height = H * K + "px";
+}
+addEventListener("resize", fit); fit();
+let AC = null;
+function tick(i) { if (!AC) return; try { const o = AC.createOscillator(), g = AC.createGain(), t = AC.currentTime; o.type = "triangle"; o.frequency.setValueAtTime(900 + (i % 5) * 80, t); g.gain.setValueAtTime(0.05, t); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.06); o.connect(g); g.connect(AC.destination); o.start(t); o.stop(t + 0.07); } catch (e) {} }
+function beep(f, d, type = "triangle", v = 0.05, slide = 0) {
+  if (!AC) return;
+  try { const o = AC.createOscillator(), g = AC.createGain(), t = AC.currentTime; o.type = type; o.frequency.setValueAtTime(f, t);
+    if (slide) o.frequency.exponentialRampToValueAtTime(Math.max(40, f + slide), t + d);
+    g.gain.setValueAtTime(v, t); g.gain.exponentialRampToValueAtTime(0.0001, t + d); o.connect(g); g.connect(AC.destination); o.start(t); o.stop(t + d); } catch (e) {}
+}
+// Kuyular: 0-5 alt oyuncu (soldan sağa), 6 alt hazine, 7-12 üst oyuncu (sağdan sola), 13 üst hazine
+const STORE = [6, 13];
+const own = (p, i) => p === 0 ? i >= 0 && i <= 5 : i >= 7 && i <= 12;
+const opp = i => 12 - i;
+function initBoard() { const b = Array(14).fill(4); b[6] = 0; b[13] = 0; return b; }
+// hamle uygula: {board, again, events[], last}
+function play(board, p, pit) {
+  const b = board.slice(), path = []; let n = b[pit]; b[pit] = 0; let i = pit;
+  if (n === 1) { i = next(i, p); b[i]++; path.push(i); }
+  else { b[pit]++; path.push(pit); n--; while (n > 0) { i = next(i, p); b[i]++; path.push(i); n--; } }
+  let again = false, cap = null;
+  if (i === STORE[p]) again = true;
+  else if (!own(p, i) && b[i] % 2 === 0) { cap = { from: [i], n: b[i] }; b[STORE[p]] += b[i]; b[i] = 0; }
+  else if (own(p, i) && b[i] === 1 && b[opp(i)] > 0) { cap = { from: [i, opp(i)], n: 1 + b[opp(i)] }; b[STORE[p]] += 1 + b[opp(i)]; b[i] = 0; b[opp(i)] = 0; }
+  // oyun sonu: bir tarafın kuyuları boşsa
+  let end = false; const s0 = [0, 1, 2, 3, 4, 5].reduce((a, k) => a + b[k], 0), s1 = [7, 8, 9, 10, 11, 12].reduce((a, k) => a + b[k], 0);
+  if (s0 === 0 || s1 === 0) { end = true; if (s0 === 0) { b[6] += s1; for (let k = 7; k <= 12; k++) b[k] = 0; } else { b[13] += s0; for (let k = 0; k <= 5; k++) b[k] = 0; } }
+  return { b, again: again && !end, cap, path, end };
+}
+function next(i, p) { i = (i + 1) % 14; if (i === STORE[1 - p]) i = (i + 1) % 14; return i; }
+function legal(b, p) { const out = []; for (let k = 0; k < 6; k++) { const i = p === 0 ? k : 7 + k; if (b[i] > 0) out.push(i); } return out; }
+function evalB(b) { return b[13] - b[6]; } // üst oyuncu (bilgisayar) için
+function search(b, p, depth, a, be) {
+  const ms = legal(b, p);
+  if (depth === 0 || !ms.length) return evalB(b) + (p === 1 ? 0 : 0);
+  if (p === 1) { let v = -1e9; for (const m of ms) { const r = play(b, 1, m); const s = r.end ? evalB(r.b) * 100 : search(r.b, r.again ? 1 : 0, depth - 1, a, be); if (s > v) v = s; if (v > a) a = v; if (a >= be) break; } return v; }
+  else { let v = 1e9; for (const m of ms) { const r = play(b, 0, m); const s = r.end ? evalB(r.b) * 100 : search(r.b, r.again ? 0 : 1, depth - 1, a, be); if (s < v) v = s; if (v < be) be = v; if (a >= be) break; } return v; }
+}
+function aiMove(b) {
+  const D = [2, 5, 8][lvl]; let best = null, bv = -1e9;
+  for (const m of legal(b, 1)) { const r = play(b, 1, m); const v = (r.end ? evalB(r.b) * 100 : search(r.b, r.again ? 1 : 0, D - 1, -1e9, 1e9)) + Math.random() * (lvl === 0 ? 4 : 0.5); if (v > bv) { bv = v; best = m; } }
+  return best;
+}
+let board = initBoard(), turn = 0, mode = 0, lvl = 1, state = "menu", t = 0, anim = null, msg = "", msgT = 0, hover = -1, aiT = 0, score = [0, 0], flashCap = null, lastMove = -1;
+const LVN = ["KOLAY", "ORTA", "ZOR"];
+function start(m, l) {
+  try { AC = AC || new (window.AudioContext || window.webkitAudioContext)(); AC.resume && AC.resume(); } catch (e) {}
+  mode = m; lvl = l; board = initBoard(); turn = 0; state = "play"; anim = null; say(mode === 0 ? "Sen başlıyorsun" : "Alt oyuncu başlıyor"); lastMove = -1;
+}
+const pn = p => mode === 1 ? (p === 0 ? "ALT OYUNCU" : "ÜST OYUNCU") : (p === 0 ? "SEN" : "BİLGİSAYAR");
+function say(s) { msg = s; msgT = 2.4; }
+function doMove(pit) {
+  if (anim || state !== "play") return;
+  const r = play(board, turn, pit); lastMove = pit;
+  // animasyon: taşlar tek tek düşer
+  const shown = board.slice(); shown[pit] = 0;
+  anim = { r, shown, path: r.path, k: 0, t: 0, p: turn };
+}
+function finishMove() {
+  const { r, p } = anim; anim = null; board = r.b;
+  if (r.cap) { flashCap = { pits: r.cap.from, t: 0, p }; say((p === 0 && mode === 0 ? "Kaptın: " : pn(p) + " kaptı: ") + r.cap.n + " taş!"); beep(660, 0.12); setTimeout(() => beep(880, 0.15), 100); }
+  if (r.end) { state = "over"; const w = board[6] > board[13] ? 0 : board[13] > board[6] ? 1 : -1; if (w >= 0) score[w]++; beep(w === 0 || mode === 1 ? 880 : 300, 0.5, "triangle", 0.05, w === 0 ? 300 : -100); return; }
+  if (r.again) { say(mode === 0 && p === 0 ? "Son taş hazinene düştü, tekrar oyna!" : pn(p) + " tekrar oynuyor (son taş hazineye düştü)"); beep(990, 0.12); }
+  else turn = 1 - p;
+  if (mode === 0 && turn === 1) aiT = 0.8;
+}
+function update(dt) {
+  t += dt; msgT = Math.max(0, msgT - dt); if (flashCap) { flashCap.t += dt; if (flashCap.t > 1.2) flashCap = null; }
+  if (anim) { anim.t += dt; while (anim.t > 0.16 && anim.k < anim.path.length) { anim.t -= 0.16; anim.shown[anim.path[anim.k]]++; tick(anim.k); anim.k++; } if (anim.k >= anim.path.length && anim.t > 0.3) finishMove(); return; }
+  if (state === "play" && mode === 0 && turn === 1) { aiT -= dt; if (aiT <= 0) { const m = aiMove(board); if (m !== null) doMove(m); } }
+}
+// geometri
+const PX = i => { if (i <= 5) return 220 + i * 90; if (i <= 12) return 220 + (12 - i) * 90; return 0; };
+const PY = i => i <= 5 ? 360 : 200;
+function pitPos(i) { if (i === 6) return { x: 840, y: 280 }; if (i === 13) return { x: 120, y: 280 }; return { x: PX(i), y: PY(i) }; }
+function rr(x, y, w, h, r) { ctx.beginPath(); if (ctx.roundRect) ctx.roundRect(x, y, w, h, r); else ctx.rect(x, y, w, h); }
+function text(s, x, y, size, fill = "#fff", align = "center") { ctx.font = `900 ${size}px Segoe UI, sans-serif`; ctx.textAlign = align; ctx.lineJoin = "round"; ctx.strokeStyle = "#1a0c02"; ctx.lineWidth = size / 5; ctx.strokeText(s, x, y); ctx.fillStyle = fill; ctx.fillText(s, x, y); }
+const STONE_COLS = ["#e9e3d0", "#9fd8ff", "#ff9fb2", "#a8e6a2", "#ffd27a", "#c9a2ff"];
+function stones(n, cx, cy, rx, ry, seed) {
+  for (let k = 0; k < n; k++) {
+    const a = k * 2.4 + seed, r = Math.min(1, Math.sqrt(k / Math.max(n, 6))) * 0.8;
+    const x = cx + Math.cos(a) * rx * r, y = cy + Math.sin(a) * ry * r;
+    ctx.fillStyle = "rgba(0,0,0,.3)"; ctx.beginPath(); ctx.arc(x + 1.5, y + 2, 9, 0, 6.29); ctx.fill();
+    const g = ctx.createRadialGradient(x - 3, y - 3, 1, x, y, 9); g.addColorStop(0, "#fff"); g.addColorStop(1, STONE_COLS[(k + seed * 3 | 0) % STONE_COLS.length]);
+    ctx.fillStyle = g; ctx.beginPath(); ctx.arc(x, y, 9, 0, 6.29); ctx.fill();
+  }
+}
+const BTN = [];
+function draw() {
+  ctx.setTransform(DPR * K, 0, 0, DPR * K, 0, 0);
+  ctx.fillStyle = "#2a1606"; ctx.fillRect(0, 0, W, H);
+  BTN.length = 0;
+  // tahta
+  rr(40, 110, 880, 340, 60); const wood = ctx.createLinearGradient(0, 110, 0, 450); wood.addColorStop(0, "#c98a4f"); wood.addColorStop(1, "#8a5a2b"); ctx.fillStyle = wood; ctx.fill();
+  ctx.strokeStyle = "rgba(90,50,20,.3)"; ctx.lineWidth = 2; for (let y = 130; y < 440; y += 16) { ctx.beginPath(); ctx.moveTo(70, y + Math.sin(y) * 3); ctx.bezierCurveTo(300, y + 6, 600, y - 6, 890, y + Math.cos(y) * 3); ctx.stroke(); }
+  const b = anim ? anim.shown : board;
+  const myTurn = state === "play" && !anim && (mode === 1 || turn === 0);
+  const legalNow = myTurn ? legal(board, turn) : [];
+  for (let i = 0; i < 14; i++) {
+    const p = pitPos(i), store = i === 6 || i === 13;
+    const rx = store ? 54 : 38, ry = store ? 120 : 52;
+    ctx.fillStyle = "rgba(0,0,0,.35)"; ctx.beginPath(); ctx.ellipse(p.x, p.y + 4, rx, ry, 0, 0, 6.29); ctx.fill();
+    const g = ctx.createRadialGradient(p.x, p.y - ry * 0.4, 4, p.x, p.y, ry); g.addColorStop(0, "#5a3414"); g.addColorStop(1, "#7a4a22"); ctx.fillStyle = g; ctx.beginPath(); ctx.ellipse(p.x, p.y, rx, ry, 0, 0, 6.29); ctx.fill();
+    if (legalNow.includes(i)) { ctx.strokeStyle = `rgba(255,210,63,${i === hover ? 1 : 0.45 + Math.sin(t * 5) * 0.25})`; ctx.lineWidth = i === hover ? 5 : 3; ctx.beginPath(); ctx.ellipse(p.x, p.y, rx + 4, ry + 4, 0, 0, 6.29); ctx.stroke(); }
+    if (i === lastMove && !anim) { ctx.strokeStyle = "rgba(255,255,255,.3)"; ctx.lineWidth = 2; ctx.setLineDash([4, 4]); ctx.beginPath(); ctx.ellipse(p.x, p.y, rx + 4, ry + 4, 0, 0, 6.29); ctx.stroke(); ctx.setLineDash([]); }
+    if (flashCap && flashCap.pits.includes(i)) { ctx.fillStyle = `rgba(255,210,63,${0.5 * (1 - flashCap.t / 1.2)})`; ctx.beginPath(); ctx.ellipse(p.x, p.y, rx, ry, 0, 0, 6.29); ctx.fill(); }
+    stones(Math.min(b[i], store ? 48 : 24), p.x, p.y, rx * 0.85, ry * 0.85, i * 1.7);
+    // sayı
+    const ly = store ? p.y + ry + 26 : (i <= 5 ? p.y + ry + 22 : p.y - ry - 10);
+    text(String(b[i]), p.x, ly, store ? 26 : 18, store ? "#ffd23f" : "#fff");
+  }
+  // etiketler
+  ctx.fillStyle = "#f2d8a0"; ctx.font = "800 13px Segoe UI"; ctx.textAlign = "center";
+  ctx.fillText(mode === 0 ? "BİLGİSAYARIN HAZİNESİ" : "ÜST OYUNCUNUN HAZİNESİ", 120, 136); ctx.fillText(mode === 0 ? "SENİN HAZİNEN" : "ALT OYUNCUNUN HAZİNESİ", 840, 136);
+  text("MANGALA", 40, 50, 30, "#ffd23f", "left");
+  if (state !== "menu") {
+    ctx.fillStyle = "#f2d8a0"; ctx.font = "800 15px Segoe UI"; ctx.textAlign = "right";
+    ctx.fillText((mode === 0 ? "Seviye: " + LVN[lvl] + "   ·   " : "") + "Galibiyet " + score[0] + " - " + score[1], W - 40, 46);
+    const who = anim ? "" : mode === 0 ? (turn === 0 ? "SIRA SENDE" : "BİLGİSAYAR DÜŞÜNÜYOR...") : (turn === 0 ? "SIRA ALT OYUNCUDA" : "SIRA ÜST OYUNCUDA");
+    text(who, W / 2, turn === 0 ? 506 : 92, 20, turn === 0 ? "#ffd23f" : "#ffb3b3");
+    if (msgT > 0) { ctx.globalAlpha = Math.min(1, msgT * 3); rr(W / 2 - 230, 262, 460, 36, 18); ctx.fillStyle = "rgba(26,12,2,.75)"; ctx.fill(); ctx.fillStyle = "#ffd23f"; ctx.font = "900 15px Segoe UI"; ctx.textAlign = "center"; ctx.fillText(msg, W / 2, 286); ctx.globalAlpha = 1; }
+  }
+  if (state === "over") {
+    rr(W / 2 - 260, 170, 520, 230, 22); ctx.fillStyle = "rgba(26,12,2,.92)"; ctx.fill();
+    const w = board[6] > board[13] ? 0 : board[13] > board[6] ? 1 : -1;
+    text(w < 0 ? "BERABERE" : mode === 0 ? (w === 0 ? "KAZANDIN!" : "BİLGİSAYAR KAZANDI") : pn(w) + " KAZANDI!", W / 2, 236, 40, "#ffd23f");
+    ctx.fillStyle = "#f2d8a0"; ctx.font = "800 18px Segoe UI"; ctx.textAlign = "center"; ctx.fillText(pn(0) + " " + board[6] + "  -  " + board[13] + " " + pn(1), W / 2, 276);
+    const x = W / 2 - 230, y = 310; BTN.push({ x, y, w: 220, h: 54, id: "again" }); rr(x, y, 220, 54, 27); ctx.fillStyle = "#ffd23f"; ctx.fill(); ctx.fillStyle = "#3a2400"; ctx.font = "900 18px Segoe UI"; ctx.fillText("TEKRAR OYNA", x + 110, y + 34);
+    BTN.push({ x: x + 240, y, w: 220, h: 54, id: "menu" }); rr(x + 240, y, 220, 54, 27); ctx.fillStyle = "rgba(255,255,255,.9)"; ctx.fill(); ctx.fillStyle = "#3a2400"; ctx.fillText("MENÜ", x + 350, y + 34);
+  }
+  if (state === "menu") {
+    ctx.fillStyle = "rgba(26,12,2,.84)"; ctx.fillRect(0, 0, W, H);
+    text("MANGALA", W / 2, 110, 72, "#ffd23f");
+    ctx.fillStyle = "#f2d8a0"; ctx.font = "700 15px Segoe UI"; ctx.textAlign = "center";
+    ["Alttaki 6 kuyu senin. Bir kuyu seç: taşları alır, ilkini aynı kuyuya bırakıp sağa doğru birer birer dağıtırsın.", "Son taş kendi hazinene düşerse tekrar oynarsın.", "Son taş rakibin kuyusundaki taşları çift yaparsa hepsini kaparsın.", "Son taş kendi boş kuyuna düşerse, karşısındaki taşları da kaparsın.", "Bir taraf boşalınca oyun biter; kuyularını ilk boşaltan, rakibin kalan taşlarını da alır."].forEach((l, i) => ctx.fillText(l, W / 2, 160 + i * 26));
+    [["BİLGİSAYAR · KOLAY", 0, 0], ["BİLGİSAYAR · ORTA", 0, 1], ["BİLGİSAYAR · ZOR", 0, 2], ["İKİ KİŞİ", 1, 1]].forEach(([l, m, lv], i) => { const x = W / 2 - 400 + i * 202, y = 340; BTN.push({ x, y, w: 190, h: 58, id: "s", m, lv }); rr(x, y, 190, 58, 29); ctx.fillStyle = i === 3 ? "#e11d2e" : "#ffd23f"; ctx.fill(); ctx.fillStyle = i === 3 ? "#fff" : "#3a2400"; ctx.font = "900 15px Segoe UI"; ctx.fillText(l, x + 95, y + 36); });
+  }
+}
+let last = performance.now();
+function loop(now) { const dt = Math.min(0.05, (now - last) / 1000); last = now; update(dt); draw(); requestAnimationFrame(loop); }
+requestAnimationFrame(loop);
+function toG(e) { const r = cv.getBoundingClientRect(); return { x: (e.clientX - r.left) / r.width * W, y: (e.clientY - r.top) / r.height * H }; }
+function pitAt(p) { for (let i = 0; i < 14; i++) { if (i === 6 || i === 13) continue; const q = pitPos(i); if (((p.x - q.x) / 42) ** 2 + ((p.y - q.y) / 58) ** 2 <= 1) return i; } return -1; }
+cv.addEventListener("pointermove", e => { hover = pitAt(toG(e)); });
+cv.addEventListener("pointerdown", e => {
+  const p = toG(e);
+  for (const b of BTN) if (p.x >= b.x && p.x <= b.x + b.w && p.y >= b.y && p.y <= b.y + b.h) { if (b.id === "s") start(b.m, b.lv); else if (b.id === "again") start(mode, lvl); else state = "menu"; return; }
+  if (state !== "play" || anim || (mode === 0 && turn === 1)) return;
+  const i = pitAt(p); if (i >= 0 && own(turn, i) && board[i] > 0) doMove(i);
+});
+})();
+</script>
+</body>
+</html>

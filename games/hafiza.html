@@ -1,0 +1,725 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<title>Hafıza Kartı Oyunu</title>
+<style>
+  * {
+    margin: 0;
+    padding: 0;
+    box-sizing: border-box;
+  }
+
+  body {
+    background: linear-gradient(160deg, #fffef7 0%, #fef9e7 40%, #fdf6e3 100%);
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+    color: #3d3a2f;
+    padding: 16px;
+    overflow-x: hidden;
+  }
+
+  h1 {
+    font-size: 1.9rem;
+    margin-bottom: 6px;
+    letter-spacing: 1px;
+    color: #4a4538;
+  }
+
+  .subtitle {
+    color: #7a7566;
+    margin-bottom: 20px;
+    font-size: 0.95rem;
+  }
+
+  /* ===== BAŞLANGIÇ EKRANI ===== */
+  #start-screen {
+    text-align: center;
+    max-width: 420px;
+    width: 100%;
+  }
+
+  .section-title {
+    font-size: 0.9rem;
+    color: #8a8474;
+    margin: 18px 0 10px;
+    font-weight: 600;
+  }
+
+  .mode-buttons, .diff-buttons {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+
+  .diff-buttons {
+    flex-direction: row;
+    gap: 8px;
+  }
+
+  .mode-btn, .diff-btn {
+    padding: 14px 20px;
+    font-size: 1.05rem;
+    font-weight: 600;
+    border: none;
+    border-radius: 12px;
+    cursor: pointer;
+    transition: all 0.2s ease;
+    color: white;
+  }
+
+  .mode-btn.single {
+    background: linear-gradient(135deg, #d4a017, #b8860b);
+  }
+
+  .mode-btn.multi {
+    background: linear-gradient(135deg, #c17f3a, #a66a2a);
+  }
+
+  .diff-btn {
+    flex: 1;
+    padding: 12px 8px;
+    font-size: 0.95rem;
+    background: #e8e0c8;
+    color: #5c574a;
+    border: 2px solid transparent;
+  }
+
+  .diff-btn.active {
+    background: #d4a017;
+    color: white;
+    border-color: #b8860b;
+  }
+
+  .mode-btn:hover, .diff-btn:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 6px 16px rgba(0,0,0,0.12);
+  }
+
+  .start-btn {
+    margin-top: 22px;
+    width: 100%;
+    padding: 15px;
+    font-size: 1.15rem;
+    font-weight: 700;
+    background: linear-gradient(135deg, #22c55e, #16a34a);
+    color: white;
+    border: none;
+    border-radius: 12px;
+    cursor: pointer;
+    transition: 0.2s;
+  }
+
+  .start-btn:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 6px 16px rgba(0,0,0,0.15);
+  }
+
+  /* ===== OYUN EKRANI ===== */
+  #game-screen {
+    display: none;
+    flex-direction: column;
+    align-items: center;
+    width: 100%;
+    max-width: 520px;
+  }
+
+  .stats {
+    display: flex;
+    justify-content: space-between;
+    width: 100%;
+    max-width: 420px;
+    margin-bottom: 14px;
+    gap: 8px;
+  }
+
+  .stat-box {
+    background: #fffdf5;
+    padding: 9px 12px;
+    border-radius: 12px;
+    text-align: center;
+    flex: 1;
+    border: 1px solid #e8e0c8;
+    box-shadow: 0 2px 6px rgba(0,0,0,0.04);
+  }
+
+  .stat-box .label {
+    font-size: 0.72rem;
+    color: #8a8474;
+    margin-bottom: 2px;
+  }
+
+  .stat-box .value {
+    font-size: 1.15rem;
+    font-weight: 700;
+    color: #3d3a2f;
+  }
+
+  .turn-indicator {
+    background: #fffdf5;
+    padding: 9px 18px;
+    border-radius: 50px;
+    margin-bottom: 14px;
+    font-weight: 600;
+    border: 2px solid #e8e0c8;
+    transition: all 0.3s;
+    color: #3d3a2f;
+    font-size: 0.95rem;
+  }
+
+  .turn-indicator.player1 {
+    border-color: #d4a017;
+    color: #b8860b;
+  }
+
+  .turn-indicator.player2 {
+    border-color: #c17f3a;
+    color: #a66a2a;
+  }
+
+  .board {
+    display: grid;
+    gap: 8px;
+    width: 100%;
+    max-width: 420px;
+    perspective: 1000px;
+  }
+
+  .board.easy {
+    grid-template-columns: repeat(4, 1fr);
+    max-width: 340px;
+  }
+
+  .board.medium {
+    grid-template-columns: repeat(4, 1fr);
+  }
+
+  .board.hard {
+    grid-template-columns: repeat(6, 1fr);
+    max-width: 480px;
+    gap: 7px;
+  }
+
+  .card {
+    aspect-ratio: 1;
+    position: relative;
+    cursor: pointer;
+    transform-style: preserve-3d;
+    transition: transform 0.4s cubic-bezier(0.4, 0, 0.2, 1);
+  }
+
+  .card.flipped {
+    transform: rotateY(180deg);
+  }
+
+  .card.matched {
+    cursor: default;
+    opacity: 0.8;
+  }
+
+  .card-face {
+    position: absolute;
+    inset: 0;
+    backface-visibility: hidden;
+    border-radius: 10px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    box-shadow: 0 3px 8px rgba(0,0,0,0.08);
+  }
+
+  .card-front {
+    background: #fffef9;
+    border: 2px solid #e8e0c8;
+    transform: rotateY(180deg);
+  }
+
+  .card-back {
+    background: linear-gradient(145deg, #e8d48b, #d4b95a);
+    border: 2px solid #c9b06a;
+  }
+
+  .card-back::after {
+    content: '?';
+    font-size: clamp(1.4rem, 5vw, 2.2rem);
+    font-weight: 800;
+    color: #5c4e1f;
+  }
+
+  /* Şekiller */
+  .shape {
+    width: 46%;
+    height: 46%;
+  }
+
+  .shape.circle { border-radius: 50%; }
+  .shape.square { border-radius: 5px; }
+  .shape.rounded { border-radius: 12px; }
+  .shape.diamond {
+    width: 38%;
+    height: 38%;
+    transform: rotate(45deg);
+    border-radius: 3px;
+  }
+  .shape.star {
+    clip-path: polygon(50% 0%, 61% 35%, 98% 35%, 68% 57%, 79% 91%, 50% 70%, 21% 91%, 32% 57%, 2% 35%, 39% 35%);
+  }
+  .shape.hexagon {
+    clip-path: polygon(25% 0%, 75% 0%, 100% 50%, 75% 100%, 25% 100%, 0% 50%);
+  }
+  .shape.oval {
+    width: 36%;
+    height: 50%;
+    border-radius: 50%;
+  }
+  .shape.triangle {
+    width: 0;
+    height: 0;
+    background: transparent !important;
+    border-left: 14px solid transparent;
+    border-right: 14px solid transparent;
+    border-bottom-width: 24px;
+    border-bottom-style: solid;
+  }
+  .shape.pentagon {
+    clip-path: polygon(50% 0%, 100% 38%, 82% 100%, 18% 100%, 0% 38%);
+  }
+  .shape.cross {
+    width: 42%;
+    height: 42%;
+    position: relative;
+    background: transparent !important;
+  }
+  .shape.cross::before,
+  .shape.cross::after {
+    content: '';
+    position: absolute;
+    background: var(--c);
+  }
+  .shape.cross::before {
+    width: 30%;
+    height: 100%;
+    left: 35%;
+    top: 0;
+    border-radius: 3px;
+  }
+  .shape.cross::after {
+    width: 100%;
+    height: 30%;
+    top: 35%;
+    left: 0;
+    border-radius: 3px;
+  }
+  .shape.ring {
+    width: 46%;
+    height: 46%;
+    border-radius: 50%;
+    background: transparent !important;
+    border: 7px solid;
+  }
+
+  .controls {
+    margin-top: 18px;
+    display: flex;
+    gap: 10px;
+  }
+
+  .btn {
+    padding: 10px 20px;
+    font-size: 0.9rem;
+    font-weight: 600;
+    border: none;
+    border-radius: 10px;
+    cursor: pointer;
+    transition: all 0.2s;
+    color: white;
+  }
+
+  .btn-restart {
+    background: #c9a227;
+  }
+
+  .btn-restart:hover {
+    background: #b8911f;
+    transform: scale(1.04);
+  }
+
+  .btn-menu {
+    background: #a89f88;
+  }
+
+  .btn-menu:hover {
+    background: #8f8772;
+  }
+
+  /* ===== SONUÇ ===== */
+  #result-screen {
+    display: none;
+    position: fixed;
+    inset: 0;
+    background: rgba(253, 246, 227, 0.95);
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    z-index: 50;
+    padding: 20px;
+    text-align: center;
+  }
+
+  #result-screen h2 {
+    font-size: 2.2rem;
+    margin-bottom: 12px;
+    color: #4a4538;
+  }
+
+  #result-screen p {
+    font-size: 1.1rem;
+    color: #5c574a;
+    margin-bottom: 8px;
+  }
+
+  .winner-text {
+    font-size: 1.35rem !important;
+    font-weight: 700;
+    margin: 12px 0 20px !important;
+  }
+
+  .player1-color { color: #b8860b; }
+  .player2-color { color: #a66a2a; }
+  .draw-color { color: #8b7355; }
+
+  @media (max-width: 480px) {
+    .board.hard {
+      grid-template-columns: repeat(4, 1fr);
+      max-width: 100%;
+    }
+    .diff-buttons {
+      flex-direction: column;
+    }
+  }
+</style>
+<script>window.WG_ESC="addEventListener('keydown',function(e){if(e.code==='Escape'||e.key==='Escape'){try{parent.postMessage('wg-exit','*')}catch(_){}}},true);";addEventListener('keydown',function(e){if(e.code==='Escape'||e.key==='Escape'){try{parent.postMessage('wg-exit','*')}catch(_){}}},true);</script></head>
+<body>
+
+  <!-- BAŞLANGIÇ -->
+  <div id="start-screen">
+    <h1>Hafıza Kartı</h1>
+    <p class="subtitle">Kartları eşleştir, hafızanı test et!</p>
+
+    <div class="section-title">Zorluk Seviyesi</div>
+    <div class="diff-buttons">
+      <button class="diff-btn active" data-diff="easy" onclick="selectDiff('easy')">Kolay</button>
+      <button class="diff-btn" data-diff="medium" onclick="selectDiff('medium')">Orta</button>
+      <button class="diff-btn" data-diff="hard" onclick="selectDiff('hard')">Zor</button>
+    </div>
+
+    <div class="section-title">Oyun Modu</div>
+    <div class="mode-buttons">
+      <button class="mode-btn single" onclick="selectMode(1)">Tek Kişilik</button>
+      <button class="mode-btn multi" onclick="selectMode(2)">2 Kişilik</button>
+    </div>
+
+    <button class="start-btn" onclick="startGame()">Oyunu Başlat</button>
+  </div>
+
+  <!-- OYUN -->
+  <div id="game-screen">
+    <div class="stats" id="stats-single">
+      <div class="stat-box">
+        <div class="label">Hamle</div>
+        <div class="value" id="moves">0</div>
+      </div>
+      <div class="stat-box">
+        <div class="label">Eşleşen</div>
+        <div class="value"><span id="matches">0</span>/<span id="total-pairs">8</span></div>
+      </div>
+    </div>
+
+    <div class="stats" id="stats-multi" style="display:none;">
+      <div class="stat-box">
+        <div class="label">Oyuncu 1</div>
+        <div class="value player1-color" id="score1">0</div>
+      </div>
+      <div class="stat-box">
+        <div class="label">Oyuncu 2</div>
+        <div class="value player2-color" id="score2">0</div>
+      </div>
+    </div>
+
+    <div class="turn-indicator" id="turn-indicator" style="display:none;">
+      Sıra: <span id="current-player">Oyuncu 1</span>
+    </div>
+
+    <div class="board medium" id="board"></div>
+
+    <div class="controls">
+      <button class="btn btn-restart" onclick="restartGame()">Yeniden Başla</button>
+      <button class="btn btn-menu" onclick="backToMenu()">Ana Menü</button>
+    </div>
+  </div>
+
+  <!-- SONUÇ -->
+  <div id="result-screen">
+    <h2 id="result-title">Tebrikler!</h2>
+    <p id="result-detail"></p>
+    <p class="winner-text" id="winner-text"></p>
+    <div class="controls">
+      <button class="btn btn-restart" onclick="restartGame()">Tekrar Oyna</button>
+      <button class="btn btn-menu" onclick="backToMenu()">Ana Menü</button>
+    </div>
+  </div>
+
+<script>
+// Tüm şekiller
+const allSymbols = [
+  { id: 1,  shape: 'circle',   color: '#e74c3c' },
+  { id: 2,  shape: 'square',   color: '#3498db' },
+  { id: 3,  shape: 'diamond',  color: '#2ecc71' },
+  { id: 4,  shape: 'star',     color: '#9b59b6' },
+  { id: 5,  shape: 'rounded',  color: '#e67e22' },
+  { id: 6,  shape: 'hexagon',  color: '#1abc9c' },
+  { id: 7,  shape: 'oval',     color: '#e91e63' },
+  { id: 8,  shape: 'triangle', color: '#f39c12' },
+  { id: 9,  shape: 'pentagon', color: '#8e44ad' },
+  { id: 10, shape: 'ring',     color: '#16a085' },
+  { id: 11, shape: 'circle',   color: '#c0392b' },
+  { id: 12, shape: 'square',   color: '#2980b9' }
+];
+
+const difficultySettings = {
+  easy:   { pairs: 6,  className: 'easy' },
+  medium: { pairs: 8,  className: 'medium' },
+  hard:   { pairs: 12, className: 'hard' }
+};
+
+let selectedDiff = 'medium';
+let selectedMode = 1;
+let mode = 1;
+let totalPairs = 8;
+let cards = [];
+let flippedCards = [];
+let moves = 0;
+let matches = 0;
+let lockBoard = false;
+let currentPlayer = 1;
+let score1 = 0;
+let score2 = 0;
+
+function selectDiff(diff) {
+  selectedDiff = diff;
+  document.querySelectorAll('.diff-btn').forEach(btn => {
+    btn.classList.toggle('active', btn.dataset.diff === diff);
+  });
+}
+
+function selectMode(m) {
+  selectedMode = m;
+}
+
+function shuffle(array) {
+  const arr = [...array];
+  for (let i = arr.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [arr[i], arr[j]] = [arr[j], arr[i]];
+  }
+  return arr;
+}
+
+function startGame() {
+  mode = selectedMode;
+  const settings = difficultySettings[selectedDiff];
+  totalPairs = settings.pairs;
+
+  document.getElementById('start-screen').style.display = 'none';
+  document.getElementById('game-screen').style.display = 'flex';
+  document.getElementById('result-screen').style.display = 'none';
+
+  if (mode === 1) {
+    document.getElementById('stats-single').style.display = 'flex';
+    document.getElementById('stats-multi').style.display = 'none';
+    document.getElementById('turn-indicator').style.display = 'none';
+  } else {
+    document.getElementById('stats-single').style.display = 'none';
+    document.getElementById('stats-multi').style.display = 'flex';
+    document.getElementById('turn-indicator').style.display = 'block';
+  }
+
+  document.getElementById('total-pairs').textContent = totalPairs;
+
+  const board = document.getElementById('board');
+  board.className = 'board ' + settings.className;
+
+  createBoard();
+}
+
+function createBoard() {
+  const board = document.getElementById('board');
+  board.innerHTML = '';
+
+  const usedSymbols = allSymbols.slice(0, totalPairs);
+  const pairList = [...usedSymbols, ...usedSymbols];
+  cards = shuffle(pairList);
+  flippedCards = [];
+  moves = 0;
+  matches = 0;
+  lockBoard = false;
+  currentPlayer = 1;
+  score1 = 0;
+  score2 = 0;
+
+  document.getElementById('moves').textContent = 0;
+  document.getElementById('matches').textContent = 0;
+  document.getElementById('score1').textContent = 0;
+  document.getElementById('score2').textContent = 0;
+  updateTurnUI();
+
+  cards.forEach((item, index) => {
+    const card = document.createElement('div');
+    card.className = 'card';
+    card.dataset.id = item.id;
+    card.dataset.index = index;
+
+    const front = document.createElement('div');
+    front.className = 'card-face card-front';
+
+    const shape = document.createElement('div');
+    shape.className = `shape ${item.shape}`;
+
+    if (item.shape === 'triangle') {
+      shape.style.borderBottomColor = item.color;
+    } else if (item.shape === 'ring') {
+      shape.style.borderColor = item.color;
+    } else if (item.shape === 'cross') {
+      shape.style.setProperty('--c', item.color);
+    } else {
+      shape.style.background = item.color;
+    }
+
+    front.appendChild(shape);
+
+    const back = document.createElement('div');
+    back.className = 'card-face card-back';
+
+    card.appendChild(front);
+    card.appendChild(back);
+
+    card.addEventListener('click', () => flipCard(card));
+    board.appendChild(card);
+  });
+}
+
+function updateTurnUI() {
+  const indicator = document.getElementById('turn-indicator');
+  const playerSpan = document.getElementById('current-player');
+
+  if (currentPlayer === 1) {
+    indicator.className = 'turn-indicator player1';
+    playerSpan.textContent = 'Oyuncu 1';
+  } else {
+    indicator.className = 'turn-indicator player2';
+    playerSpan.textContent = 'Oyuncu 2';
+  }
+}
+
+function flipCard(card) {
+  if (lockBoard) return;
+  if (card.classList.contains('flipped') || card.classList.contains('matched')) return;
+  if (flippedCards.length === 1 && flippedCards[0] === card) return;
+
+  card.classList.add('flipped');
+  flippedCards.push(card);
+
+  if (flippedCards.length === 2) {
+    if (mode === 1) {
+      moves++;
+      document.getElementById('moves').textContent = moves;
+    }
+    checkMatch();
+  }
+}
+
+function checkMatch() {
+  const [card1, card2] = flippedCards;
+  const isMatch = card1.dataset.id === card2.dataset.id;
+
+  if (isMatch) {
+    card1.classList.add('matched');
+    card2.classList.add('matched');
+    matches++;
+    document.getElementById('matches').textContent = matches;
+
+    if (mode === 2) {
+      if (currentPlayer === 1) {
+        score1++;
+        document.getElementById('score1').textContent = score1;
+      } else {
+        score2++;
+        document.getElementById('score2').textContent = score2;
+      }
+    }
+
+    flippedCards = [];
+
+    if (matches === totalPairs) {
+      setTimeout(showResult, 600);
+    }
+  } else {
+    lockBoard = true;
+    setTimeout(() => {
+      card1.classList.remove('flipped');
+      card2.classList.remove('flipped');
+      flippedCards = [];
+      lockBoard = false;
+
+      if (mode === 2) {
+        currentPlayer = currentPlayer === 1 ? 2 : 1;
+        updateTurnUI();
+      }
+    }, 850);
+  }
+}
+
+function showResult() {
+  const result = document.getElementById('result-screen');
+  const title = document.getElementById('result-title');
+  const detail = document.getElementById('result-detail');
+  const winnerText = document.getElementById('winner-text');
+
+  result.style.display = 'flex';
+
+  if (mode === 1) {
+    title.textContent = 'Tebrikler!';
+    detail.textContent = `Tüm kartları ${moves} hamlede eşleştirdin.`;
+    winnerText.textContent = '';
+  } else {
+    title.textContent = 'Oyun Bitti!';
+    detail.textContent = `Oyuncu 1: ${score1}  •  Oyuncu 2: ${score2}`;
+
+    if (score1 > score2) {
+      winnerText.innerHTML = '<span class="player1-color">Oyuncu 1 Kazandı!</span>';
+    } else if (score2 > score1) {
+      winnerText.innerHTML = '<span class="player2-color">Oyuncu 2 Kazandı!</span>';
+    } else {
+      winnerText.innerHTML = '<span class="draw-color">Berabere!</span>';
+    }
+  }
+}
+
+function restartGame() {
+  document.getElementById('result-screen').style.display = 'none';
+  createBoard();
+}
+
+function backToMenu() {
+  document.getElementById('game-screen').style.display = 'none';
+  document.getElementById('result-screen').style.display = 'none';
+  document.getElementById('start-screen').style.display = 'block';
+}
+</script>
+</body>
+</html>

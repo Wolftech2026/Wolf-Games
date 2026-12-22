@@ -1,0 +1,267 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
+<title>Tavla</title>
+<meta name="description" content="Klasik tavla: zar at, pullarını eve topla ve dışarı çıkar. Kırma, kapı, mars kuralları; bilgisayara karşı ya da iki kişi. 5 sayıya ilk ulaşan kazanır.">
+<meta name="kumbara-tur" content="Strateji">
+<meta name="kumbara-boyut" content="w">
+<style>
+  html,body{margin:0;height:100%;overflow:hidden;font-family:"Segoe UI",system-ui,sans-serif;user-select:none;-webkit-user-select:none;touch-action:none}
+  body{display:flex;align-items:center;justify-content:center;background:radial-gradient(circle at 50% 30%,#5a3a1a,#1a0d04)}
+  canvas{display:block;border-radius:18px;box-shadow:0 20px 50px rgba(0,0,0,.55);margin-top:34px}
+</style>
+<script>window.WG_ESC="addEventListener('keydown',function(e){if(e.code==='Escape'||e.key==='Escape'){try{parent.postMessage('wg-exit','*')}catch(_){}}},true);";addEventListener('keydown',function(e){if(e.code==='Escape'||e.key==='Escape'){try{parent.postMessage('wg-exit','*')}catch(_){}}},true);</script></head>
+<body>
+<canvas id="c"></canvas>
+<script>
+(() => {
+"use strict";
+const W = 980, H = 660, PW = 60, LX = 50, RX = 470, BARX = 410, BARW = 60, TOP = 70, BOTY = 610, PH = 230, CR = 26, OFFX = 860;
+const cv = document.getElementById("c"), ctx = cv.getContext("2d");
+let K = 1, DPR = 1;
+function fit() {
+  DPR = Math.min(2, devicePixelRatio || 1);
+  K = Math.min((innerWidth - 16) / W, (innerHeight - 50) / H);
+  cv.width = W * K * DPR; cv.height = H * K * DPR; cv.style.width = W * K + "px"; cv.style.height = H * K + "px";
+}
+addEventListener("resize", fit); fit();
+let AC = null;
+function beep(f, d, type = "triangle", v = 0.05, slide = 0) {
+  if (!AC) return;
+  try { const o = AC.createOscillator(), g = AC.createGain(), t = AC.currentTime; o.type = type; o.frequency.setValueAtTime(f, t);
+    if (slide) o.frequency.exponentialRampToValueAtTime(Math.max(40, f + slide), t + d);
+    g.gain.setValueAtTime(v, t); g.gain.exponentialRampToValueAtTime(0.0001, t + d); o.connect(g); g.connect(AC.destination); o.start(t); o.stop(t + d); } catch (e) {}
+}
+function clack() { if (!AC) return; try { const b = AC.createBuffer(1, AC.sampleRate * 0.05, AC.sampleRate), a = b.getChannelData(0); for (let i = 0; i < a.length; i++) a[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / a.length, 6); const s = AC.createBufferSource(), g = AC.createGain(); g.gain.value = 0.25; s.buffer = b; s.connect(g); g.connect(AC.destination); s.start(); } catch (e) {} }
+// Durum: pts[24] (+beyaz, -siyah), bar {w,b}, off {w,b}. Beyaz 23→0 yönünde, evi 0-5. Siyah 0→23, evi 18-23.
+function initState() {
+  const pts = Array(24).fill(0);
+  pts[23] = 2; pts[12] = 5; pts[7] = 3; pts[5] = 5;
+  pts[0] = -2; pts[11] = -5; pts[16] = -3; pts[18] = -5;
+  return { pts, bar: { w: 0, b: 0 }, off: { w: 0, b: 0 } };
+}
+const clone = s => ({ pts: s.pts.slice(), bar: { ...s.bar }, off: { ...s.off } });
+const sgn = c => c === "w" ? 1 : -1;
+function allHome(s, c) {
+  if (s.bar[c]) return false;
+  for (let i = 0; i < 24; i++) { const v = s.pts[i] * sgn(c); if (v > 0 && (c === "w" ? i > 5 : i < 18)) return false; }
+  return true;
+}
+function singleMoves(s, c, d) {
+  const out = [], sg = sgn(c);
+  if (s.bar[c]) { const to = c === "w" ? 24 - d : d - 1; if (s.pts[to] * sg >= -1) out.push({ from: "bar", to, d }); return out; }
+  const home = allHome(s, c);
+  for (let i = 0; i < 24; i++) {
+    if (s.pts[i] * sg <= 0) continue;
+    const to = c === "w" ? i - d : i + d;
+    if (to >= 0 && to < 24) { if (s.pts[to] * sg >= -1) out.push({ from: i, to, d }); }
+    else if (home) {
+      const exact = c === "w" ? to === -1 : to === 24;
+      let higher = false; if (!exact) { if (c === "w") { for (let j = i + 1; j <= 5; j++) if (s.pts[j] > 0) higher = true; } else { for (let j = 18; j < i; j++) if (s.pts[j] < 0) higher = true; } }
+      if (exact || !higher) out.push({ from: i, to: "off", d });
+    }
+  }
+  return out;
+}
+function apply(s, c, m) {
+  const n = clone(s), sg = sgn(c), o = c === "w" ? "b" : "w";
+  if (m.from === "bar") n.bar[c]--; else n.pts[m.from] -= sg;
+  if (m.to === "off") n.off[c]++;
+  else { if (n.pts[m.to] * sg === -1) { n.pts[m.to] = 0; n.bar[o]++; m.hit = true; } n.pts[m.to] += sg; }
+  return n;
+}
+function sequences(s, c, dice) {
+  const res = [];
+  const rec = (st, ds, seq) => {
+    let any = false; const tried = new Set();
+    for (let k = 0; k < ds.length; k++) {
+      const d = ds[k]; if (tried.has(d)) continue; tried.add(d);
+      for (const m of singleMoves(st, c, d)) { any = true; const mm = { ...m }; const ns = apply(st, c, mm); rec(ns, ds.slice(0, k).concat(ds.slice(k + 1)), seq.concat([mm])); }
+    }
+    if (!any) res.push({ seq, st });
+  };
+  rec(s, dice, []);
+  const max = Math.max(...res.map(r => r.seq.length));
+  let out = res.filter(r => r.seq.length === max);
+  if (max === 1 && dice.length === 2 && dice[0] !== dice[1]) { const big = Math.max(...dice); if (out.some(r => r.seq[0].d === big)) out = out.filter(r => r.seq[0].d === big); }
+  return out;
+}
+function pips(s, c) { let p = 0; for (let i = 0; i < 24; i++) { const v = s.pts[i] * sgn(c); if (v > 0) p += v * (c === "w" ? i + 1 : 24 - i); } return p + s.bar[c] * 25; }
+function evalFor(s, c) {
+  const o = c === "w" ? "b" : "w", sg = sgn(c);
+  let sc = (pips(s, o) - pips(s, c)) * 1.0 + s.off[c] * 12 - s.off[o] * 12 + s.bar[o] * 18 - s.bar[c] * 18;
+  // rakip pulları: tek kalan pullara (açık) vuruş tehlikesi
+  const opp = []; for (let i = 0; i < 24; i++) if (s.pts[i] * sg < 0) opp.push(i); if (s.bar[o]) opp.push(o === "w" ? 24 : -1);
+  for (let i = 0; i < 24; i++) {
+    const v = s.pts[i] * sg;
+    if (v >= 2) { const inHome = c === "w" ? i <= 5 : i >= 18; sc += inHome ? 9 : 4; if (c === "w" ? (i >= 4 && i <= 7) : (i >= 16 && i <= 19)) sc += 3; }
+    if (v === 1) {
+      let shots = 0; for (const j of opp) { const dist = o === "w" ? j - i : i - j; if (dist > 0 && dist <= 12) shots += dist <= 6 ? 3 : 1; }
+      const depth = c === "w" ? 24 - i : i + 1; // rakibin evine yakınsa daha tehlikeli
+      sc -= shots * (2 + depth / 6);
+    }
+  }
+  // blok (art arda kapılar)
+  let run = 0, bestRun = 0; for (let i = 0; i < 24; i++) { if (s.pts[i] * sg >= 2) { run++; bestRun = Math.max(bestRun, run); } else run = 0; } sc += bestRun * bestRun * 1.5;
+  return sc;
+}
+let st, turn = "w", dice = [], used = [], seqs = [], picked = [], sel = null, mode = 0, state = "menu", t = 0, score = { w: 0, b: 0 }, msg = "", msgT = 0, rollAnim = 0, aiQueue = [], aiT = 0, lastHit = null, winnerMsg = "", history = [], target = 5;
+function startMatch(m) {
+  try { AC = AC || new (window.AudioContext || window.webkitAudioContext)(); AC.resume && AC.resume(); } catch (e) {}
+  mode = m; score = { w: 0, b: 0 }; newGame();
+}
+function newGame() { st = initState(); turn = "w"; dice = []; seqs = []; picked = []; sel = null; state = "roll"; history = []; say("Zar at: BEYAZ başlıyor"); }
+const pname = c => mode === 1 ? (c === "w" ? "BEYAZ" : "KIRMIZI") : (c === "w" ? "SEN" : "BİLGİSAYAR");
+function say(s) { msg = s; msgT = 2.2; }
+function roll() {
+  if (state !== "roll") return;
+  const a = 1 + Math.floor(Math.random() * 6), b = 1 + Math.floor(Math.random() * 6);
+  dice = a === b ? [a, a, a, a] : [a, b]; used = []; rollAnim = 0.5; clack(); setTimeout(clack, 120);
+  seqs = sequences(st, turn, dice); picked = []; history = [];
+  state = "move";
+  if (!seqs.length || seqs[0].seq.length === 0) { say(pname(turn) + ": oynanacak hamle yok"); setTimeout(() => endTurn(), 1400); return; }
+  if (turn === "b" && mode === 0) { aiPlan(); }
+}
+function currentOptions() { return seqs.filter(r => picked.every((m, i) => sameMove(r.seq[i], m))).map(r => r.seq[picked.length]).filter(Boolean); }
+const sameMove = (a, b) => a && b && a.from === b.from && a.to === b.to && a.d === b.d;
+function doStep(m) {
+  history.push({ st: clone(st), picked: picked.slice(), used: used.slice() });
+  const mm = { ...m }; st = apply(st, turn, mm); picked.push(m); used.push(m.d);
+  clack(); if (mm.hit) { beep(220, 0.25, "square", 0.05, -80); say("KIRILDI!"); }
+  if (st.off[turn] === 15) return win();
+  if (!currentOptions().length) { state = "done"; setTimeout(() => { if (state === "done") endTurn(); }, turn === "b" && mode === 0 ? 500 : 650); }
+}
+function undoStep() { if (!history.length || (mode === 0 && turn === "b")) return; const h = history.pop(); st = h.st; picked = h.picked; used = h.used; state = "move"; sel = null; }
+function endTurn() { turn = turn === "w" ? "b" : "w"; dice = []; used = []; seqs = []; picked = []; sel = null; state = "roll"; if (turn === "b" && mode === 0) { aiT = 0.7; } }
+function win() {
+  const loser = turn === "w" ? "b" : "w", mars = st.off[loser] === 0, pts = mars ? 2 : 1;
+  score[turn] += pts; beep(660, 0.15); setTimeout(() => beep(880, 0.15), 130); setTimeout(() => beep(1100, 0.3), 260);
+  winnerMsg = pname(turn) + (mode === 0 && turn === "w" ? " KAZANDIN" : " KAZANDI") + (mars ? "  ·  MARS! (2 sayı)" : "");
+  state = score[turn] >= target ? "matchover" : "gameover";
+}
+function aiPlan() {
+  let best = null, bs = -1e9;
+  for (const r of seqs) { const v = evalFor(r.st, "b") + Math.random() * 0.5; if (v > bs) { bs = v; best = r; } }
+  aiQueue = best ? best.seq.slice() : []; aiT = 0.6;
+}
+function update(dt) {
+  t += dt; msgT = Math.max(0, msgT - dt); rollAnim = Math.max(0, rollAnim - dt);
+  if (mode === 0 && turn === "b") {
+    aiT -= dt;
+    if (state === "roll" && aiT <= 0) roll();
+    else if (state === "move" && aiT <= 0 && aiQueue.length) { doStep(aiQueue.shift()); aiT = 0.55; }
+  }
+}
+// geometri
+function ptX(i) { if (i <= 5) return RX + (5 - i) * PW; if (i <= 11) return LX + (11 - i) * PW; if (i <= 17) return LX + (i - 12) * PW; return RX + (i - 18) * PW; }
+const isTop = i => i >= 12;
+function checkerPos(i, k, n) { const x = ptX(i) + PW / 2, step = n > 5 ? (PH - CR) / (n - 1) : CR * 2 - 2; const y = isTop(i) ? TOP + CR + k * Math.min(step, CR * 2 - 2) : BOTY - CR - k * Math.min(step, CR * 2 - 2); return { x, y }; }
+function rr(x, y, w, h, r) { ctx.beginPath(); if (ctx.roundRect) ctx.roundRect(x, y, w, h, r); else ctx.rect(x, y, w, h); }
+function text(s, x, y, size, fill = "#fff", align = "center") { ctx.font = `900 ${size}px Segoe UI, sans-serif`; ctx.textAlign = align; ctx.lineJoin = "round"; ctx.strokeStyle = "#1a0d04"; ctx.lineWidth = size / 5; ctx.strokeText(s, x, y); ctx.fillStyle = fill; ctx.fillText(s, x, y); }
+function checker(x, y, c, hl) {
+  ctx.fillStyle = "rgba(0,0,0,.35)"; ctx.beginPath(); ctx.arc(x + 2, y + 3, CR - 1, 0, 6.29); ctx.fill();
+  const g = ctx.createRadialGradient(x - 8, y - 8, 3, x, y, CR); if (c === "w") { g.addColorStop(0, "#ffffff"); g.addColorStop(1, "#d8cbb0"); } else { g.addColorStop(0, "#ff6a6a"); g.addColorStop(1, "#9a0a14"); }
+  ctx.fillStyle = g; ctx.beginPath(); ctx.arc(x, y, CR - 1, 0, 6.29); ctx.fill();
+  ctx.strokeStyle = c === "w" ? "#a89a7a" : "#5a0008"; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(x, y, CR * 0.62, 0, 6.29); ctx.stroke();
+  if (hl) { ctx.strokeStyle = "#ffd23f"; ctx.lineWidth = 4; ctx.beginPath(); ctx.arc(x, y, CR + 1, 0, 6.29); ctx.stroke(); }
+}
+function die(x, y, v, dim) {
+  ctx.globalAlpha = dim ? 0.35 : 1; rr(x, y, 46, 46, 10); ctx.fillStyle = "#fffdf6"; ctx.fill(); ctx.strokeStyle = "#7a5a3a"; ctx.lineWidth = 2; ctx.stroke();
+  const P = { 1: [[1, 1]], 2: [[0, 0], [2, 2]], 3: [[0, 0], [1, 1], [2, 2]], 4: [[0, 0], [2, 0], [0, 2], [2, 2]], 5: [[0, 0], [2, 0], [1, 1], [0, 2], [2, 2]], 6: [[0, 0], [2, 0], [0, 1], [2, 1], [0, 2], [2, 2]] };
+  ctx.fillStyle = "#1b1b1b"; for (const [a, b] of P[v]) { ctx.beginPath(); ctx.arc(x + 11 + a * 12, y + 11 + b * 12, 4.5, 0, 6.29); ctx.fill(); } ctx.globalAlpha = 1;
+}
+const BTN = [];
+let targets = [];
+function draw() {
+  ctx.setTransform(DPR * K, 0, 0, DPR * K, 0, 0);
+  ctx.fillStyle = "#24140a"; ctx.fillRect(0, 0, W, H);
+  // kasa
+  rr(20, TOP - 30, OFFX + 70, BOTY - TOP + 60, 18); const wood = ctx.createLinearGradient(0, 0, W, H); wood.addColorStop(0, "#8a5a2b"); wood.addColorStop(1, "#5a3414"); ctx.fillStyle = wood; ctx.fill();
+  ctx.fillStyle = "#e9d6a8"; ctx.fillRect(LX, TOP, 6 * PW, BOTY - TOP); ctx.fillRect(RX, TOP, 6 * PW, BOTY - TOP);
+  ctx.fillStyle = "#6b4423"; ctx.fillRect(BARX, TOP - 10, BARW, BOTY - TOP + 20);
+  rr(OFFX, TOP, 56, BOTY - TOP, 8); ctx.fillStyle = "#3a2414"; ctx.fill();
+  if (st) {
+    // üçgenler
+    for (let i = 0; i < 24; i++) {
+      const x = ptX(i), top = isTop(i);
+      ctx.fillStyle = i % 2 ? "#a8341e" : "#2f5a3a"; ctx.beginPath();
+      if (top) { ctx.moveTo(x + 2, TOP); ctx.lineTo(x + PW - 2, TOP); ctx.lineTo(x + PW / 2, TOP + PH); } else { ctx.moveTo(x + 2, BOTY); ctx.lineTo(x + PW - 2, BOTY); ctx.lineTo(x + PW / 2, BOTY - PH); }
+      ctx.fill();
+      ctx.fillStyle = "rgba(60,30,10,.55)"; ctx.font = "700 11px Segoe UI"; ctx.textAlign = "center"; ctx.fillText(String(turn === "b" && mode === 1 ? 24 - i : i + 1), x + PW / 2, top ? TOP - 8 : BOTY + 18);
+    }
+    // hedef vurgu
+    targets = [];
+    const opts = state === "move" && !(mode === 0 && turn === "b") ? currentOptions() : [];
+    const fromSet = new Set(opts.map(m => String(m.from)));
+    if (sel !== null) for (const m of opts) if (String(m.from) === String(sel)) targets.push(m);
+    for (const m of targets) {
+      if (m.to === "off") { rr(OFFX, turn === "w" ? BOTY - 220 : TOP, 56, 220, 8); ctx.fillStyle = "rgba(255,210,63,.4)"; ctx.fill(); continue; }
+      const x = ptX(m.to); ctx.fillStyle = "rgba(255,210,63,.45)"; if (isTop(m.to)) ctx.fillRect(x + 4, TOP, PW - 8, PH); else ctx.fillRect(x + 4, BOTY - PH, PW - 8, PH);
+    }
+    // pullar
+    for (let i = 0; i < 24; i++) { const v = st.pts[i], n = Math.abs(v), c = v > 0 ? "w" : "b"; for (let k = 0; k < n; k++) { const p = checkerPos(i, k, n); const top = k === n - 1; checker(p.x, p.y, c, top && sel !== null && String(sel) === String(i)); } if (n && fromSet.has(String(i)) && sel === null) { const p = checkerPos(i, n - 1, n); ctx.strokeStyle = `rgba(255,210,63,${0.5 + Math.sin(t * 6) * 0.4})`; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(p.x, p.y, CR + 2, 0, 6.29); ctx.stroke(); } }
+    // bar
+    for (let k = 0; k < st.bar.w; k++) checker(BARX + BARW / 2, (TOP + BOTY) / 2 + 40 + k * 20, "w", sel === "bar" && turn === "w");
+    for (let k = 0; k < st.bar.b; k++) checker(BARX + BARW / 2, (TOP + BOTY) / 2 - 40 - k * 20, "b", sel === "bar" && turn === "b");
+    if (fromSet.has("bar") && sel === null) { const y = turn === "w" ? (TOP + BOTY) / 2 + 40 : (TOP + BOTY) / 2 - 40; ctx.strokeStyle = `rgba(255,210,63,${0.5 + Math.sin(t * 6) * 0.4})`; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(BARX + BARW / 2, y, CR + 2, 0, 6.29); ctx.stroke(); }
+    // dışarı çıkanlar
+    for (let k = 0; k < st.off.w; k++) { rr(OFFX + 6, BOTY - 10 - k * 12, 44, 10, 3); ctx.fillStyle = "#f2ead8"; ctx.fill(); }
+    for (let k = 0; k < st.off.b; k++) { rr(OFFX + 6, TOP + k * 12, 44, 10, 3); ctx.fillStyle = "#c0202a"; ctx.fill(); }
+    // zarlar
+    if (dice.length) { const rem = dice.slice(); for (const u of used) rem.splice(rem.indexOf(u), 1); const show = dice.length === 4 ? dice : dice; const cx = turn === "w" ? RX + 3 * PW : LX + 3 * PW; let usedLeft = used.slice(); show.forEach((v, i) => { let dim = false; const k = usedLeft.indexOf(v); if (k >= 0) { dim = true; usedLeft.splice(k, 1); } const jig = rollAnim > 0 ? Math.sin(t * 40 + i) * 6 : 0; die(cx - show.length * 27 + i * 54 + jig, (TOP + BOTY) / 2 - 23 + jig, rollAnim > 0 ? 1 + Math.floor(Math.random() * 6) : v, dim); }); }
+    // bilgi
+    text("TAVLA", 30, 32, 26, "#ffd23f", "left");
+    ctx.fillStyle = "#e9d6a8"; ctx.font = "800 14px Segoe UI"; ctx.textAlign = "left"; ctx.fillText(pname("w") + " " + score.w + "  -  " + score.b + " " + pname("b") + "   ·   " + target + " sayıya ilk ulaşan kazanır", 170, 30);
+    ctx.textAlign = "right"; ctx.fillText("Sıra: " + pname(turn) + "   ·   Kalan yol: " + pips(st, "w") + " / " + pips(st, "b"), W - 30, 30);
+    BTN.length = 0;
+    if (state === "roll" && !(mode === 0 && turn === "b")) { const x = (turn === "w" ? RX : LX) + 3 * PW - 80, y = (TOP + BOTY) / 2 - 26; BTN.push({ x, y, w: 160, h: 52, id: "roll" }); rr(x, y, 160, 52, 26); ctx.fillStyle = "#ffd23f"; ctx.fill(); ctx.fillStyle = "#3a2400"; ctx.font = "900 18px Segoe UI"; ctx.textAlign = "center"; ctx.fillText("ZAR AT", x + 80, y + 33); }
+    if (state === "move" && history.length && !(mode === 0 && turn === "b")) { const x = OFFX - 4, y = H - 40; BTN.push({ x: x - 40, y: y - 6, w: 120, h: 34, id: "undo" }); rr(x - 40, y - 6, 120, 34, 17); ctx.fillStyle = "rgba(255,255,255,.9)"; ctx.fill(); ctx.fillStyle = "#3a2400"; ctx.font = "800 13px Segoe UI"; ctx.textAlign = "center"; ctx.fillText("GERİ AL", x + 20, y + 16); }
+    if (msgT > 0) { ctx.globalAlpha = Math.min(1, msgT * 3); text(msg, W / 2 - 40, H - 14, 18, "#ffd23f"); ctx.globalAlpha = 1; }
+    if (state === "gameover" || state === "matchover") {
+      rr(W / 2 - 280, 220, 560, 210, 20); ctx.fillStyle = "rgba(26,13,4,.92)"; ctx.fill();
+      text(state === "matchover" ? (score.w > score.b ? (mode === 0 ? "MAÇI KAZANDIN!" : "BEYAZ MAÇI KAZANDI!") : (mode === 0 ? "MAÇI BİLGİSAYAR ALDI" : "KIRMIZI MAÇI KAZANDI!")) : winnerMsg, W / 2 - 40 + 40, 280, 28, "#ffd23f");
+      ctx.fillStyle = "#e9d6a8"; ctx.font = "800 18px Segoe UI"; ctx.textAlign = "center"; ctx.fillText("Skor: " + score.w + " - " + score.b, W / 2, 318);
+      const x = W / 2 - 110, y = 350; BTN.push({ x, y, w: 220, h: 54, id: state === "matchover" ? "menu" : "next" }); rr(x, y, 220, 54, 27); ctx.fillStyle = "#ffd23f"; ctx.fill(); ctx.fillStyle = "#3a2400"; ctx.font = "900 18px Segoe UI"; ctx.fillText(state === "matchover" ? "YENİ MAÇ" : "SONRAKİ EL", W / 2, y + 34);
+    }
+  }
+  if (state === "menu") {
+    ctx.fillStyle = "rgba(26,13,4,.82)"; ctx.fillRect(0, 0, W, H);
+    text("TAVLA", W / 2, 170, 80, "#ffd23f");
+    ctx.fillStyle = "#e9d6a8"; ctx.font = "700 16px Segoe UI"; ctx.textAlign = "center";
+    ["Sen beyaz pullarla oynarsın; pulların sağ alttaki evine doğru ilerler.", "Zar at, parlayan bir pula dokun, sonra sarı işaretli yere dokun.", "Tek kalan pul kırılabilir; kırılan pul ortadan tekrar girer.", "Hepsi eve gelince dışarı çıkarmaya başla. Rakip hiç çıkaramadan bitirirsen: MARS!"].forEach((l, i) => ctx.fillText(l, W / 2, 220 + i * 28));
+    BTN.length = 0;
+    [["BİLGİSAYARA KARŞI", 0], ["2 KİŞİ", 1]].forEach(([l, m], i) => { const x = W / 2 - 250 + i * 260, y = 380; BTN.push({ x, y, w: 240, h: 58, id: "m" + m }); rr(x, y, 240, 58, 29); ctx.fillStyle = i ? "#e11d2e" : "#ffd23f"; ctx.fill(); ctx.fillStyle = i ? "#fff" : "#3a2400"; ctx.font = "900 18px Segoe UI"; ctx.fillText(l, x + 120, y + 36); });
+  }
+}
+let last = performance.now();
+function loop(now) { const dt = Math.min(0.05, (now - last) / 1000); last = now; update(dt); draw(); requestAnimationFrame(loop); }
+requestAnimationFrame(loop);
+function toG(e) { const r = cv.getBoundingClientRect(); return { x: (e.clientX - r.left) / r.width * W, y: (e.clientY - r.top) / r.height * H }; }
+function hitPoint(p) {
+  if (p.x >= BARX && p.x <= BARX + BARW) return "bar";
+  if (p.x >= OFFX && p.x <= OFFX + 56) return "off";
+  for (let i = 0; i < 24; i++) { const x = ptX(i); if (p.x >= x && p.x < x + PW && (isTop(i) ? p.y < (TOP + BOTY) / 2 : p.y >= (TOP + BOTY) / 2)) return i; }
+  return null;
+}
+cv.addEventListener("pointerdown", e => {
+  const p = toG(e);
+  for (const b of BTN) if (p.x >= b.x && p.x <= b.x + b.w && p.y >= b.y && p.y <= b.y + b.h) { if (b.id === "roll") roll(); else if (b.id === "undo") undoStep(); else if (b.id === "next") newGame(); else if (b.id === "menu") state = "menu"; else if (b.id[0] === "m") startMatch(+b.id[1]); return; }
+  if (state !== "move" || (mode === 0 && turn === "b")) return;
+  const h = hitPoint(p); if (h === null) return;
+  const opts = currentOptions();
+  if (sel !== null) { const m = opts.find(m => String(m.from) === String(sel) && String(m.to) === String(h)); if (m) { sel = null; doStep(m); return; } }
+  if (opts.some(m => String(m.from) === String(h))) {
+    sel = h; beep(700, 0.03, "sine", 0.025);
+    // tek hedef varsa ve aynı noktaya ikinci dokunuşla oyna
+    return;
+  }
+  sel = null;
+});
+cv.addEventListener("dblclick", e => { if (state !== "move" || sel === null) return; const opts = currentOptions().filter(m => String(m.from) === String(sel)); if (opts.length) { const best = opts.find(m => m.to === "off") || opts.reduce((a, b) => (a.d > b.d ? a : b)); sel = null; doStep(best); } });
+addEventListener("keydown", e => { if (e.code === "Space" && state === "roll" && !(mode === 0 && turn === "b")) { e.preventDefault(); roll(); } if (e.code === "KeyZ" && (e.ctrlKey || e.metaKey)) undoStep(); });
+})();
+</script>
+</body>
+</html>

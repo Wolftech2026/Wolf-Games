@@ -1,0 +1,235 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
+<title>Okçu</title>
+<meta name="description" content="Yayı ger, rüzgarı hesapla, hedefin tam ortasını vur. 5 tur, her turda 3 ok; hedef uzaklaşır, sonra hareket etmeye başlar.">
+<meta name="kumbara-tur" content="Spor">
+<meta name="kumbara-boyut" content="w">
+<style>
+  html,body{margin:0;height:100%;overflow:hidden;font-family:"Segoe UI",system-ui,sans-serif;user-select:none;-webkit-user-select:none;touch-action:none}
+  body{display:flex;align-items:center;justify-content:center;background:radial-gradient(circle at 50% 30%,#3d6b3a,#10220f)}
+  canvas{display:block;border-radius:18px;box-shadow:0 20px 50px rgba(0,0,0,.5);margin-top:34px;cursor:crosshair}
+</style>
+<script>window.WG_ESC="addEventListener('keydown',function(e){if(e.code==='Escape'||e.key==='Escape'){try{parent.postMessage('wg-exit','*')}catch(_){}}},true);";addEventListener('keydown',function(e){if(e.code==='Escape'||e.key==='Escape'){try{parent.postMessage('wg-exit','*')}catch(_){}}},true);</script></head>
+<body>
+<canvas id="c"></canvas>
+<script>
+(() => {
+"use strict";
+const W = 900, H = 520, GROUND = 440, G = 520, R = 52, AX = 110, AY = GROUND - 92;
+const cv = document.getElementById("c"), ctx = cv.getContext("2d");
+let K = 1, DPR = 1;
+function fit() {
+  DPR = Math.min(2, devicePixelRatio || 1);
+  K = Math.min((innerWidth - 16) / W, (innerHeight - 50) / H);
+  cv.width = W * K * DPR; cv.height = H * K * DPR; cv.style.width = W * K + "px"; cv.style.height = H * K + "px";
+}
+addEventListener("resize", fit); fit();
+const rand = (a, b) => a + Math.random() * (b - a);
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+let AC = null;
+function beep(f, d, type = "triangle", v = 0.05, slide = 0) {
+  if (!AC) return;
+  try { const o = AC.createOscillator(), g = AC.createGain(), t = AC.currentTime; o.type = type; o.frequency.setValueAtTime(f, t);
+    if (slide) o.frequency.exponentialRampToValueAtTime(Math.max(40, f + slide), t + d);
+    g.gain.setValueAtTime(v, t); g.gain.exponentialRampToValueAtTime(0.0001, t + d); o.connect(g); g.connect(AC.destination); o.start(t); o.stop(t + d); } catch (e) {}
+}
+const ROUNDS = 5, PER = 3;
+let state = "menu", round = 0, shot = 0, total = 0, best = 0, wind = 0, target = { x: 600, y: 300, base: 300, move: 0 };
+let arrow = null, stuck = [], parts = [], balloons = [], aim = null, msg = "", msgT = 0, t = 0, roundScores = [], waitT = 0, clouds = [];
+try { best = +localStorage.getItem("okcu_best") || 0; } catch (e) {}
+for (let i = 0; i < 6; i++) clouds.push({ x: rand(0, W), y: rand(30, 170), s: rand(0.6, 1.3) });
+function setupRound() {
+  target.x = [560, 640, 720, 780, 800][round];
+  target.base = rand(250, 320); target.y = target.base;
+  target.move = round >= 3 ? (round === 3 ? 50 : 80) : 0;
+  wind = round === 0 ? rand(-0.3, 0.3) : rand(-1, 1) * (0.4 + round * 0.15);
+  stuck = stuck.filter(a => !a.onTarget);
+  balloons = [];
+  if (round >= 1) balloons.push({ x: rand(380, 520), y: GROUND + 30, vy: -rand(28, 40), c: ["#ff5a5f", "#4f7bff", "#ffd23f"][round % 3], pop: false });
+}
+function start() {
+  try { AC = AC || new (window.AudioContext || window.webkitAudioContext)(); AC.resume && AC.resume(); } catch (e) {}
+  round = 0; shot = 0; total = 0; roundScores = [0]; stuck = []; parts = []; arrow = null; state = "play"; setupRound();
+  msg = "1. TUR"; msgT = 1.2;
+}
+function shoot(vx, vy) {
+  arrow = { x: AX + 18, y: AY - 6, vx, vy, ang: Math.atan2(vy, vx), live: true };
+  beep(200, 0.15, "sawtooth", 0.04, 500);
+}
+function scoreFor(dy) { const d = Math.abs(dy); if (d > R) return 0; return Math.max(1, 10 - Math.floor(d / (R / 10))); }
+function afterShot(pts, label) {
+  total += pts; roundScores[round] += pts; shot++;
+  msg = label; msgT = 1.2; waitT = 1.1;
+}
+function nextStep() {
+  if (shot >= PER) {
+    round++; shot = 0;
+    if (round >= ROUNDS) { state = "over"; if (total > best) { best = total; try { localStorage.setItem("okcu_best", best); } catch (e) {} } beep(523, 0.15); setTimeout(() => beep(659, 0.15), 120); setTimeout(() => beep(784, 0.3), 240); return; }
+    roundScores.push(0); setupRound(); msg = (round + 1) + ". TUR" + (target.move ? "  HEDEF HAREKETLİ" : ""); msgT = 1.6;
+  }
+}
+function burst(x, y, cols, n = 18) { for (let i = 0; i < n; i++) { const a = rand(0, 6.28), s = rand(60, 260); parts.push({ x, y, vx: Math.cos(a) * s, vy: Math.sin(a) * s - 80, t: 0, life: rand(0.4, 0.9), c: cols[i % cols.length] }); } }
+function update(dt) {
+  t += dt; msgT = Math.max(0, msgT - dt);
+  for (const c of clouds) { c.x += (8 + wind * 40) * c.s * dt; if (c.x > W + 120) c.x = -120; if (c.x < -120) c.x = W + 120; }
+  for (const p of parts) { p.t += dt; p.x += p.vx * dt; p.y += p.vy * dt; p.vy += 500 * dt; }
+  parts = parts.filter(p => p.t < p.life);
+  if (state !== "play") return;
+  if (target.move) target.y = target.base + Math.sin(t * (round === 4 ? 1.9 : 1.3)) * target.move;
+  for (const s of stuck) if (s.onTarget) s.y = target.y + s.dy;
+  for (const b of balloons) { if (!b.pop) { b.y += b.vy * dt; b.x += wind * 20 * dt; } }
+  balloons = balloons.filter(b => !b.pop && b.y > -60);
+  if (waitT > 0) { waitT -= dt; if (waitT <= 0 && !arrow) nextStep(); }
+  if (!arrow) return;
+  const steps = 4, sdt = dt / steps;
+  for (let s = 0; s < steps && arrow; s++) {
+    const px = arrow.x, py = arrow.y;
+    arrow.vx += wind * 90 * sdt; arrow.vy += G * sdt;
+    arrow.x += arrow.vx * sdt; arrow.y += arrow.vy * sdt; arrow.ang = Math.atan2(arrow.vy, arrow.vx);
+    // balon
+    for (const b of balloons) if (!b.pop && Math.hypot(arrow.x - b.x, arrow.y - b.y) < 22) {
+      b.pop = true; total += 5; roundScores[round] += 5; burst(b.x, b.y, [b.c, "#fff"], 22); beep(900, 0.08, "square", 0.05, -600); msg = "BALON +5"; msgT = 1;
+    }
+    // hedef düzlemi
+    if (px < target.x && arrow.x >= target.x) {
+      const f = (target.x - px) / (arrow.x - px), yy = py + (arrow.y - py) * f, dy = yy - target.y;
+      if (Math.abs(dy) <= R) {
+        const pts = scoreFor(dy);
+        stuck.push({ x: target.x, y: yy, dy, ang: arrow.ang, onTarget: true });
+        arrow = null;
+        burst(target.x, yy, pts >= 9 ? ["#ffd23f", "#fff", "#ff5a5f"] : ["#fff", "#c9a36a"], pts >= 9 ? 26 : 10);
+        beep(180, 0.06, "square", 0.06); if (pts >= 9) setTimeout(() => beep(1046, 0.25, "triangle", 0.05), 80);
+        afterShot(pts, pts === 10 ? (Math.abs(dy) < 2.6 ? "TAM ORTA! 10" : "10 PUAN!") : pts + " PUAN");
+        if (pts === 10 && Math.abs(dy) < 2.6) { total += 2; roundScores[round] += 2; msg = "TAM ORTA! 10 +2"; }
+        break;
+      }
+      // ayak
+      if (yy > target.y + R && yy < GROUND) { stuck.push({ x: target.x, y: yy, dy: 0, ang: arrow.ang, onTarget: false }); arrow = null; beep(140, 0.05, "square", 0.05); afterShot(0, "KAÇTI"); break; }
+    }
+    if (arrow && arrow.y >= GROUND - 2) { stuck.push({ x: arrow.x, y: GROUND - 2, ang: arrow.ang, onTarget: false }); arrow = null; beep(120, 0.05, "square", 0.04); afterShot(0, "KAÇTI"); break; }
+    if (arrow && (arrow.x > W + 60 || arrow.x < -60)) { arrow = null; afterShot(0, "KAÇTI"); break; }
+  }
+}
+function rr(x, y, w, h, r) { ctx.beginPath(); if (ctx.roundRect) ctx.roundRect(x, y, w, h, r); else ctx.rect(x, y, w, h); }
+function text(s, x, y, size, fill = "#fff", align = "center") { ctx.font = `900 ${size}px Segoe UI, sans-serif`; ctx.textAlign = align; ctx.lineJoin = "round"; ctx.strokeStyle = "#1b1206"; ctx.lineWidth = size / 5; ctx.strokeText(s, x, y); ctx.fillStyle = fill; ctx.fillText(s, x, y); }
+function drawArrow(x, y, ang, len = 46) {
+  ctx.save(); ctx.translate(x, y); ctx.rotate(ang);
+  ctx.strokeStyle = "#7a4a1e"; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(-len, 0); ctx.lineTo(0, 0); ctx.stroke();
+  ctx.fillStyle = "#cfd6e0"; ctx.beginPath(); ctx.moveTo(4, 0); ctx.lineTo(-6, -4); ctx.lineTo(-6, 4); ctx.fill();
+  ctx.fillStyle = "#e11d2e"; ctx.beginPath(); ctx.moveTo(-len, 0); ctx.lineTo(-len - 8, -6); ctx.lineTo(-len + 6, -1); ctx.fill(); ctx.beginPath(); ctx.moveTo(-len, 0); ctx.lineTo(-len - 8, 6); ctx.lineTo(-len + 6, 1); ctx.fill();
+  ctx.restore();
+}
+function pullVec() {
+  if (!aim) return null;
+  let dx = aim.sx - aim.x, dy = aim.sy - aim.y; const l = Math.hypot(dx, dy), max = 150;
+  const k = Math.min(l, max); if (l < 1) return { vx: 0, vy: 0, p: 0, ang: -0.3 };
+  return { vx: dx / l * k * 6.4, vy: dy / l * k * 6.4, p: k / max, ang: Math.atan2(dy, dx) };
+}
+function draw() {
+  ctx.setTransform(DPR * K, 0, 0, DPR * K, 0, 0);
+  const sky = ctx.createLinearGradient(0, 0, 0, GROUND); sky.addColorStop(0, "#69b7ff"); sky.addColorStop(1, "#d8f0ff");
+  ctx.fillStyle = sky; ctx.fillRect(0, 0, W, GROUND);
+  ctx.fillStyle = "#fff6c8"; ctx.beginPath(); ctx.arc(780, 80, 36, 0, 6.29); ctx.fill();
+  for (const c of clouds) { ctx.fillStyle = "rgba(255,255,255,.85)"; ctx.beginPath(); ctx.arc(c.x, c.y, 24 * c.s, 0, 6.29); ctx.arc(c.x + 26 * c.s, c.y - 8 * c.s, 30 * c.s, 0, 6.29); ctx.arc(c.x + 56 * c.s, c.y, 22 * c.s, 0, 6.29); ctx.fill(); }
+  // tepeler
+  ctx.fillStyle = "#7cc06a"; ctx.beginPath(); ctx.moveTo(0, GROUND); for (let x = 0; x <= W; x += 20) ctx.lineTo(x, GROUND - 60 - Math.sin(x / 120) * 30 - Math.sin(x / 47) * 8); ctx.lineTo(W, GROUND); ctx.fill();
+  ctx.fillStyle = "#5aa64c"; ctx.beginPath(); ctx.moveTo(0, GROUND); for (let x = 0; x <= W; x += 20) ctx.lineTo(x, GROUND - 25 - Math.sin(x / 80 + 2) * 15); ctx.lineTo(W, GROUND); ctx.fill();
+  for (let i = 0; i < 9; i++) { const x = 230 + i * 80; ctx.fillStyle = "#3d7a34"; ctx.beginPath(); ctx.arc(x, GROUND - 40 - (i % 3) * 6, 18, 0, 6.29); ctx.fill(); ctx.fillStyle = "#5b3a1e"; ctx.fillRect(x - 3, GROUND - 26 - (i % 3) * 6, 6, 26); }
+  const gg = ctx.createLinearGradient(0, GROUND, 0, H); gg.addColorStop(0, "#4f9a3f"); gg.addColorStop(1, "#2f6a26"); ctx.fillStyle = gg; ctx.fillRect(0, GROUND, W, H - GROUND);
+  // hedef
+  const tx = target.x, ty = target.y;
+  ctx.strokeStyle = "#6b4423"; ctx.lineWidth = 6; ctx.beginPath(); ctx.moveTo(tx - 4, ty + R - 10); ctx.lineTo(tx - 22, GROUND); ctx.moveTo(tx + 4, ty + R - 10); ctx.lineTo(tx + 20, GROUND); ctx.stroke();
+  const ringC = ["#ffffff", "#ffffff", "#1d1d1d", "#1d1d1d", "#2f7bff", "#2f7bff", "#e11d2e", "#e11d2e", "#ffd23f", "#ffd23f"];
+  ctx.save(); ctx.translate(tx, ty);
+  ctx.fillStyle = "#c9a36a"; ctx.beginPath(); ctx.ellipse(4, 0, 20, R + 4, 0, 0, 6.29); ctx.fill();
+  for (let i = 0; i < 10; i++) { const rr2 = R * (10 - i) / 10; ctx.fillStyle = ringC[i]; ctx.beginPath(); ctx.ellipse(0, 0, rr2 * 0.34, rr2, 0, 0, 6.29); ctx.fill(); ctx.strokeStyle = "rgba(0,0,0,.25)"; ctx.lineWidth = 0.8; ctx.stroke(); }
+  ctx.restore();
+  // saplanmış oklar
+  for (const s of stuck) drawArrow(s.x, s.y, s.ang, 46);
+  // balonlar
+  for (const b of balloons) { ctx.strokeStyle = "rgba(60,60,60,.6)"; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(b.x, b.y + 22); ctx.quadraticCurveTo(b.x + 6, b.y + 40, b.x, b.y + 56); ctx.stroke(); ctx.fillStyle = b.c; ctx.beginPath(); ctx.ellipse(b.x, b.y, 17, 21, 0, 0, 6.29); ctx.fill(); ctx.fillStyle = "rgba(255,255,255,.45)"; ctx.beginPath(); ctx.ellipse(b.x - 6, b.y - 8, 4, 7, -0.4, 0, 6.29); ctx.fill(); }
+  // okçu
+  const pv = pullVec(), ang = pv ? pv.ang : (arrow ? -0.3 : -0.25), pull = pv ? pv.p : 0;
+  ctx.save(); ctx.translate(AX, AY);
+  ctx.fillStyle = "#2b4a7a"; ctx.fillRect(-10, 30, 8, 62); ctx.fillRect(4, 30, 8, 62);
+  ctx.fillStyle = "#3a7a3a"; rr(-14, -12, 28, 48, 8); ctx.fill();
+  ctx.fillStyle = "#f2c49b"; ctx.beginPath(); ctx.arc(0, -26, 13, 0, 6.29); ctx.fill();
+  ctx.fillStyle = "#2f6a26"; ctx.beginPath(); ctx.moveTo(-15, -28); ctx.lineTo(16, -34); ctx.lineTo(-6, -50); ctx.fill(); ctx.fillStyle = "#e11d2e"; ctx.fillRect(-8, -48, 3, 14);
+  ctx.fillStyle = "#1b1206"; ctx.beginPath(); ctx.arc(5, -27, 2, 0, 6.29); ctx.fill();
+  ctx.rotate(ang);
+  ctx.strokeStyle = "#f2c49b"; ctx.lineWidth = 7; ctx.lineCap = "round"; ctx.beginPath(); ctx.moveTo(0, -6); ctx.lineTo(28, -6); ctx.stroke();
+  ctx.strokeStyle = "#8a4f1c"; ctx.lineWidth = 5; ctx.beginPath(); ctx.arc(14, -6, 40, -1.25, 1.25); ctx.stroke();
+  const sx = 14 + 40 * Math.cos(1.25), sy1 = -6 - 40 * Math.sin(1.25), sy2 = -6 + 40 * Math.sin(1.25), nx = 14 + 40 * Math.cos(1.25) - pull * 40;
+  ctx.strokeStyle = "#eee"; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(sx, sy1); ctx.lineTo(nx, -6); ctx.lineTo(sx, sy2); ctx.stroke();
+  ctx.restore();
+  if (state === "play" && !arrow && waitT <= 0) { const a = ang, nxw = AX + Math.cos(a) * (60 - pull * 40) - Math.sin(a) * -6; drawArrow(AX + Math.cos(a) * (58 - pull * 40), AY + Math.sin(a) * (58 - pull * 40) - 6, a, 46); }
+  if (arrow) drawArrow(arrow.x, arrow.y, arrow.ang);
+  // kısa nişan izi (ilk birkaç nokta)
+  if (pv && pv.p > 0.05 && state === "play") {
+    ctx.fillStyle = "rgba(255,255,255,.8)";
+    for (let i = 1; i <= 7; i++) { const tt = i * 0.05, x = AX + 18 + pv.vx * tt + 0.5 * wind * 90 * tt * tt, y = AY - 6 + pv.vy * tt + 0.5 * G * tt * tt; ctx.globalAlpha = 1 - i / 8; ctx.beginPath(); ctx.arc(x, y, 3.2, 0, 6.29); ctx.fill(); }
+    ctx.globalAlpha = 1;
+    rr(AX - 40, AY + 110, 80, 10, 5); ctx.fillStyle = "rgba(0,0,0,.35)"; ctx.fill();
+    rr(AX - 40, AY + 110, 80 * pv.p, 10, 5); ctx.fillStyle = pv.p > 0.85 ? "#e11d2e" : "#ffd23f"; ctx.fill();
+  }
+  for (const p of parts) { ctx.globalAlpha = Math.max(0, 1 - p.t / p.life); ctx.fillStyle = p.c; ctx.fillRect(p.x - 2.5, p.y - 2.5, 5, 5); }
+  ctx.globalAlpha = 1;
+  // gösterge
+  if (state !== "menu") {
+    rr(14, 14, 150, 54, 14); ctx.fillStyle = "rgba(0,0,0,.35)"; ctx.fill();
+    ctx.fillStyle = "#e8f6d8"; ctx.font = "800 11px Segoe UI, sans-serif"; ctx.textAlign = "left"; ctx.fillText("PUAN", 28, 33); text(String(total), 28, 60, 24, "#ffd23f", "left");
+    rr(176, 14, 170, 54, 14); ctx.fillStyle = "rgba(0,0,0,.35)"; ctx.fill();
+    ctx.fillStyle = "#e8f6d8"; ctx.font = "800 11px Segoe UI, sans-serif"; ctx.fillText("TUR " + Math.min(ROUNDS, round + 1) + " / " + ROUNDS, 190, 33);
+    for (let i = 0; i < PER; i++) { const used = i < shot; drawArrow(206 + i * 44 + 30, 52, 0, 26); if (used) { ctx.fillStyle = "rgba(0,0,0,.55)"; ctx.fillRect(196 + i * 44, 44, 44, 16); } }
+    // rüzgar
+    rr(W - 184, 14, 170, 54, 14); ctx.fillStyle = "rgba(0,0,0,.35)"; ctx.fill();
+    ctx.fillStyle = "#e8f6d8"; ctx.font = "800 11px Segoe UI, sans-serif"; ctx.textAlign = "left"; ctx.fillText("RÜZGAR", W - 170, 33);
+    const ws = Math.round(Math.abs(wind) * 10);
+    text(ws + "", W - 170, 60, 22, ws >= 7 ? "#ff6b6b" : "#fff", "left");
+    ctx.save(); ctx.translate(W - 80, 46); if (wind < 0) ctx.scale(-1, 1);
+    const len = 14 + Math.abs(wind) * 40; ctx.strokeStyle = "#fff"; ctx.lineWidth = 4; ctx.lineCap = "round"; ctx.beginPath(); ctx.moveTo(-len / 2, 0); ctx.lineTo(len / 2, 0); ctx.stroke();
+    ctx.fillStyle = "#fff"; ctx.beginPath(); ctx.moveTo(len / 2 + 8, 0); ctx.lineTo(len / 2 - 4, -8); ctx.lineTo(len / 2 - 4, 8); ctx.fill(); ctx.restore();
+    if (msgT > 0 && state === "play") { ctx.globalAlpha = Math.min(1, msgT * 3); text(msg, W / 2, 150, 40, msg === "KAÇTI" ? "#fff" : "#ffd23f"); ctx.globalAlpha = 1; }
+  }
+  if (state === "menu" || state === "over") {
+    ctx.fillStyle = "rgba(15,30,10,.62)"; ctx.fillRect(0, 0, W, H);
+    if (state === "menu") {
+      text("OKÇU", W / 2, 140, 76, "#ffd23f");
+      ctx.fillStyle = "#f0ffe6"; ctx.font = "700 16px Segoe UI, sans-serif"; ctx.textAlign = "center";
+      ["Ekrana bas, geriye doğru çek ve bırak.", "Ne kadar çekersen ok o kadar güçlü gider.", "Rüzgar oku sağa ya da sola iter, hesaba kat!", "5 tur, her turda 3 ok. Uçan balonlar +5 puan."].forEach((l, i) => ctx.fillText(l, W / 2, 200 + i * 28));
+    } else {
+      text("YARIŞMA BİTTİ", W / 2, 130, 52, "#ffd23f"); text(String(total), W / 2, 210, 70, "#fff");
+      ctx.fillStyle = "#f0ffe6"; ctx.font = "800 16px Segoe UI, sans-serif"; ctx.textAlign = "center";
+      ctx.fillText("Turlar: " + roundScores.join("  ·  ") + "     En iyi: " + best, W / 2, 252);
+      const stars = total >= 130 ? 3 : total >= 95 ? 2 : total >= 55 ? 1 : 0;
+      for (let i = 0; i < 3; i++) { ctx.save(); ctx.translate(W / 2 - 60 + i * 60, 300); ctx.fillStyle = i < stars ? "#ffd23f" : "rgba(255,255,255,.2)"; ctx.beginPath(); for (let k = 0; k < 10; k++) { const r = k % 2 ? 9 : 22, a = -Math.PI / 2 + k * Math.PI / 5; ctx.lineTo(Math.cos(a) * r, Math.sin(a) * r); } ctx.fill(); ctx.restore(); }
+    }
+    rr(W / 2 - 110, 360, 220, 56, 28); ctx.fillStyle = "#ffd23f"; ctx.fill();
+    ctx.fillStyle = "#3a2400"; ctx.font = "900 20px Segoe UI, sans-serif"; ctx.textAlign = "center"; ctx.fillText(state === "menu" ? "BAŞLA" : "TEKRAR OYNA", W / 2, 395);
+  }
+}
+let last = performance.now();
+function loop(now) { const dt = Math.min(0.033, (now - last) / 1000); last = now; update(dt); draw(); requestAnimationFrame(loop); }
+requestAnimationFrame(loop);
+
+function toG(e) { const r = cv.getBoundingClientRect(); return { x: (e.clientX - r.left) / r.width * W, y: (e.clientY - r.top) / r.height * H }; }
+cv.addEventListener("pointerdown", e => {
+  const p = toG(e);
+  if (state !== "play") { start(); return; }
+  if (arrow || waitT > 0) return;
+  aim = { sx: p.x, sy: p.y, x: p.x, y: p.y };
+  try { cv.setPointerCapture(e.pointerId); } catch (_) {}
+});
+cv.addEventListener("pointermove", e => { if (!aim) return; const p = toG(e); aim.x = p.x; aim.y = p.y; });
+cv.addEventListener("pointerup", () => {
+  if (!aim) return; const v = pullVec(); aim = null;
+  if (v && v.p > 0.12 && state === "play" && !arrow) shoot(v.vx, v.vy);
+});
+addEventListener("keydown", e => { if ((e.code === "Space" || e.code === "Enter") && state !== "play") start(); });
+})();
+</script>
+</body>
+</html>

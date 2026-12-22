@@ -1,0 +1,235 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
+<title>Baloncuk Atıcı</title>
+<meta name="description" content="Nişan al, at, aynı renkten üç baloncuğu birleştir ve patlat. Askıda kalanlar düşer, bonus kazandırır. Tavan inmeden tahtayı temizle!">
+<meta name="kumbara-tur" content="Arcade">
+<meta name="kumbara-boyut" content="m">
+<style>
+  html,body{margin:0;height:100%;overflow:hidden;font-family:"Segoe UI",system-ui,sans-serif;user-select:none;-webkit-user-select:none;touch-action:none}
+  body{display:flex;align-items:center;justify-content:center;background:radial-gradient(circle at 50% 25%,#4a7bff,#101a4a)}
+  canvas{display:block;border-radius:18px;box-shadow:0 20px 50px rgba(0,0,0,.45);margin-top:34px;cursor:crosshair}
+</style>
+<script>window.WG_ESC="addEventListener('keydown',function(e){if(e.code==='Escape'||e.key==='Escape'){try{parent.postMessage('wg-exit','*')}catch(_){}}},true);";addEventListener('keydown',function(e){if(e.code==='Escape'||e.key==='Escape'){try{parent.postMessage('wg-exit','*')}catch(_){}}},true);</script></head>
+<body>
+<canvas id="c"></canvas>
+<script>
+(() => {
+"use strict";
+const R = 20, COLS = 12, W = COLS * 2 * R + 40, H = 780, LEFT = 20, RH = R * Math.sqrt(3), TOP0 = 92, SX = W / 2, SY = 708, LOSE = 646;
+const cv = document.getElementById("c"), ctx = cv.getContext("2d");
+let K = 1, DPR = 1;
+function fit() {
+  DPR = Math.min(2, devicePixelRatio || 1);
+  K = Math.min((innerWidth - 16) / W, (innerHeight - 50) / H);
+  cv.width = W * K * DPR; cv.height = H * K * DPR; cv.style.width = W * K + "px"; cv.style.height = H * K + "px";
+}
+addEventListener("resize", fit); fit();
+let AC = null;
+function beep(f, d, type = "triangle", v = 0.04, slide = 0) {
+  if (!AC) return;
+  try { const o = AC.createOscillator(), g = AC.createGain(), t = AC.currentTime; o.type = type; o.frequency.setValueAtTime(f, t);
+    if (slide) o.frequency.exponentialRampToValueAtTime(Math.max(40, f + slide), t + d);
+    g.gain.setValueAtTime(v, t); g.gain.exponentialRampToValueAtTime(0.0001, t + d); o.connect(g); g.connect(AC.destination); o.start(t); o.stop(t + d); } catch (e) {}
+}
+const COL = ["#ff3b4e", "#ffd23f", "#3ccf4e", "#2f8bff", "#b45cff", "#ff8a1f"];
+let rows = [], top = TOP0, shot = null, cur = 0, nxt = 0, angle = -Math.PI / 2, score = 0, best = 0, level = 1, misses = 0, state = "menu", t = 0, falling = [], parts = [], popups = [], aiming = false, dropAnim = 0, nColors = 4;
+try { best = +localStorage.getItem("baloncuk_best") || 0; } catch (e) {}
+const MISS_LIMIT = () => Math.max(3, 7 - level);
+function cellPos(r, c) { return { x: LEFT + R + c * 2 * R + (rows[r].odd ? R : 0), y: top + r * RH + R }; }
+function rowLen(r) { return rows[r].odd ? COLS - 1 : COLS; }
+function makeRow(odd, fillP = 1) { const cells = []; const n = odd ? COLS - 1 : COLS; for (let c = 0; c < n; c++) cells.push(Math.random() < fillP ? Math.floor(Math.random() * nColors) : -1); return { odd, cells }; }
+function newLevel() {
+  nColors = Math.min(6, 3 + level); rows = []; top = TOP0; misses = 0;
+  const n = Math.min(9, 4 + level);
+  for (let r = 0; r < n; r++) rows.push(makeRow(r % 2 === 1));
+  // küçük kümeler: komşu rengini kopyala, daha oynanabilir olsun
+  for (let r = 0; r < rows.length; r++) for (let c = 0; c < rowLen(r); c++) if (Math.random() < 0.45) { const nb = neighbors(r, c).filter(([rr2, cc]) => rows[rr2].cells[cc] >= 0); if (nb.length) { const [a, b] = nb[Math.floor(Math.random() * nb.length)]; rows[r].cells[c] = rows[a].cells[b]; } }
+  for (let i = 0; i < 6; i++) rows.push({ odd: rows[rows.length - 1].odd ? false : true, cells: new Array(rows[rows.length - 1].odd ? COLS : COLS - 1).fill(-1) });
+  cur = pickColor(); nxt = pickColor();
+}
+function start() {
+  try { AC = AC || new (window.AudioContext || window.webkitAudioContext)(); AC.resume && AC.resume(); } catch (e) {}
+  score = 0; level = 1; state = "play"; falling = []; parts = []; popups = []; shot = null; newLevel();
+}
+function ensureRows(n) { while (rows.length < n) { const last = rows[rows.length - 1]; rows.push({ odd: !last.odd, cells: new Array(!last.odd ? COLS - 1 : COLS).fill(-1) }); } }
+function neighbors(r, c) {
+  const out = [], odd = rows[r].odd;
+  const cand = [[r, c - 1], [r, c + 1], [r - 1, odd ? c : c - 1], [r - 1, odd ? c + 1 : c], [r + 1, odd ? c : c - 1], [r + 1, odd ? c + 1 : c]];
+  for (const [a, b] of cand) if (a >= 0 && a < rows.length && b >= 0 && b < rowLen(a)) out.push([a, b]);
+  return out;
+}
+function presentColors() { const s = new Set(); for (const row of rows) for (const v of row.cells) if (v >= 0) s.add(v); return [...s]; }
+function pickColor() { const p = presentColors(); return p.length ? p[Math.floor(Math.random() * p.length)] : Math.floor(Math.random() * nColors); }
+function fire() {
+  if (state !== "play" || shot) return;
+  shot = { x: SX, y: SY, vx: Math.cos(angle) * 1050, vy: Math.sin(angle) * 1050, c: cur };
+  cur = nxt; nxt = pickColor(); beep(500, 0.06, "sine", 0.04, 300);
+}
+function swap() { if (state !== "play" || shot) return; [cur, nxt] = [nxt, cur]; beep(700, 0.04, "sine", 0.03); }
+function snap(x, y, color) {
+  ensureRows(Math.ceil((y - top) / RH) + 3);
+  let bestC = null, bd = 1e9;
+  for (let r = 0; r < rows.length; r++) {
+    const cy = top + r * RH + R; if (Math.abs(cy - y) > RH * 1.6) continue;
+    for (let c = 0; c < rowLen(r); c++) {
+      if (rows[r].cells[c] >= 0) continue;
+      const p = cellPos(r, c), d = Math.hypot(p.x - x, p.y - y);
+      const attached = r === 0 || neighbors(r, c).some(([a, b]) => rows[a].cells[b] >= 0);
+      if (attached && d < bd) { bd = d; bestC = [r, c]; }
+    }
+  }
+  if (!bestC) return;
+  const [r, c] = bestC; rows[r].cells[c] = color;
+  resolve(r, c);
+}
+function resolve(r, c) {
+  const color = rows[r].cells[c], seen = new Set([r + "," + c]), stack = [[r, c]], group = [];
+  while (stack.length) { const [a, b] = stack.pop(); group.push([a, b]); for (const [x, y] of neighbors(a, b)) { const k = x + "," + y; if (!seen.has(k) && rows[x].cells[y] === color) { seen.add(k); stack.push([x, y]); } } }
+  if (group.length >= 3) {
+    for (const [a, b] of group) { const p = cellPos(a, b); burst(p.x, p.y, COL[color]); rows[a].cells[b] = -1; }
+    // askıda kalanlar
+    const conn = new Set(), st = [];
+    for (let cc = 0; cc < rowLen(0); cc++) if (rows[0].cells[cc] >= 0) { conn.add("0," + cc); st.push([0, cc]); }
+    while (st.length) { const [a, b] = st.pop(); for (const [x, y] of neighbors(a, b)) { const k = x + "," + y; if (!conn.has(k) && rows[x].cells[y] >= 0) { conn.add(k); st.push([x, y]); } } }
+    let dropped = 0;
+    for (let a = 0; a < rows.length; a++) for (let b = 0; b < rowLen(a); b++) if (rows[a].cells[b] >= 0 && !conn.has(a + "," + b)) { const p = cellPos(a, b); falling.push({ x: p.x, y: p.y, vx: (Math.random() - 0.5) * 120, vy: -Math.random() * 120, c: rows[a].cells[b] }); rows[a].cells[b] = -1; dropped++; }
+    const pts = group.length * 10 + dropped * 20 * (dropped > 4 ? 2 : 1);
+    score += pts; const p0 = cellPos(r, c); popups.push({ x: p0.x, y: p0.y, s: "+" + pts, t: 0 });
+    if (dropped) popups.push({ x: W / 2, y: 330, s: dropped + " DÜŞTÜ!", t: 0, big: true });
+    beep(660 + Math.min(600, group.length * 40), 0.12, "triangle", 0.05); if (dropped) setTimeout(() => beep(990, 0.18, "triangle", 0.05, 400), 90);
+    if (!presentColors().length) { score += 500 * level; popups.push({ x: W / 2, y: 300, s: "TAHTA TEMİZ! +" + 500 * level, t: 0, big: true }); state = "clear"; clearT = 1.8; save(); return; }
+    // kalmayan renkleri sıradan çıkar
+    const pc = presentColors(); if (!pc.includes(cur)) cur = pickColor(); if (!pc.includes(nxt)) nxt = pickColor();
+  } else {
+    beep(240, 0.06, "sine", 0.04);
+    misses++;
+    if (misses >= MISS_LIMIT()) { misses = 0; addRow(); }
+  }
+  checkLose();
+}
+let clearT = 0;
+function addRow() {
+  const odd = !rows[0].odd; rows.unshift(makeRow(odd, 1)); dropAnim = 1; beep(150, 0.3, "square", 0.05, -60);
+}
+function checkLose() {
+  for (let r = rows.length - 1; r >= 0; r--) for (let c = 0; c < rowLen(r); c++) if (rows[r].cells[c] >= 0) { if (cellPos(r, c).y + R > LOSE) { state = "over"; save(); beep(300, 0.7, "sawtooth", 0.05, -200); } return; }
+}
+function save() { if (score > best) { best = score; try { localStorage.setItem("baloncuk_best", best); } catch (e) {} } }
+function burst(x, y, c) { for (let i = 0; i < 8; i++) { const a = Math.random() * 6.28, s = 60 + Math.random() * 160; parts.push({ x, y, vx: Math.cos(a) * s, vy: Math.sin(a) * s, t: 0, life: 0.45, c }); } }
+function update(dt) {
+  t += dt; dropAnim = Math.max(0, dropAnim - dt * 4);
+  for (const p of parts) { p.t += dt; p.x += p.vx * dt; p.y += p.vy * dt; p.vy += 300 * dt; } parts = parts.filter(p => p.t < p.life);
+  for (const f of falling) { f.vy += 1400 * dt; f.x += f.vx * dt; f.y += f.vy * dt; } falling = falling.filter(f => f.y < H + 40);
+  for (const p of popups) p.t += dt * (p.big ? 0.7 : 1.2); popups = popups.filter(p => p.t < 1);
+  if (state === "clear") { clearT -= dt; if (clearT <= 0) { level++; newLevel(); state = "play"; } return; }
+  if (state !== "play" || !shot) return;
+  const steps = 8, sdt = dt / steps;
+  for (let s = 0; s < steps && shot; s++) {
+    shot.x += shot.vx * sdt; shot.y += shot.vy * sdt;
+    if (shot.x < LEFT + R) { shot.x = LEFT + R; shot.vx = Math.abs(shot.vx); beep(400, 0.03, "sine", 0.02); }
+    if (shot.x > W - LEFT - R) { shot.x = W - LEFT - R; shot.vx = -Math.abs(shot.vx); beep(400, 0.03, "sine", 0.02); }
+    let hit = shot.y - R <= top;
+    if (!hit) for (let r = 0; r < rows.length && !hit; r++) { const cy = top + r * RH + R; if (Math.abs(cy - shot.y) > 2 * R) continue; for (let c = 0; c < rowLen(r); c++) if (rows[r].cells[c] >= 0) { const p = cellPos(r, c); if (Math.hypot(p.x - shot.x, p.y - shot.y) < 2 * R * 0.86) { hit = true; break; } } }
+    if (hit) { const sh = shot; shot = null; snap(sh.x, sh.y, sh.c); }
+  }
+}
+function rr(x, y, w, h, r) { ctx.beginPath(); if (ctx.roundRect) ctx.roundRect(x, y, w, h, r); else ctx.rect(x, y, w, h); }
+function text(s, x, y, size, fill = "#fff", align = "center") { ctx.font = `900 ${size}px Segoe UI, sans-serif`; ctx.textAlign = align; ctx.lineJoin = "round"; ctx.strokeStyle = "#0a1236"; ctx.lineWidth = size / 5; ctx.strokeText(s, x, y); ctx.fillStyle = fill; ctx.fillText(s, x, y); }
+function bubble(x, y, c, r = R) {
+  const g = ctx.createRadialGradient(x - r * 0.35, y - r * 0.4, r * 0.1, x, y, r);
+  g.addColorStop(0, "#ffffff"); g.addColorStop(0.25, COL[c]); g.addColorStop(1, shade(COL[c]));
+  ctx.fillStyle = g; ctx.beginPath(); ctx.arc(x, y, r - 1, 0, 6.29); ctx.fill();
+  ctx.fillStyle = "rgba(255,255,255,.55)"; ctx.beginPath(); ctx.ellipse(x - r * 0.35, y - r * 0.42, r * 0.22, r * 0.13, -0.6, 0, 6.29); ctx.fill();
+}
+function shade(hex) { const n = parseInt(hex.slice(1), 16); const r = (n >> 16) * 0.55, g = ((n >> 8) & 255) * 0.55, b = (n & 255) * 0.55; return `rgb(${r | 0},${g | 0},${b | 0})`; }
+function guide() {
+  let x = SX, y = SY, vx = Math.cos(angle), vy = Math.sin(angle), len = 0, bounces = 0;
+  ctx.fillStyle = "rgba(255,255,255,.75)";
+  for (let i = 0; i < 400 && len < 620; i++) {
+    x += vx * 4; y += vy * 4; len += 4;
+    if (x < LEFT + R) { x = LEFT + R; vx = -vx; bounces++; } if (x > W - LEFT - R) { x = W - LEFT - R; vx = -vx; bounces++; }
+    if (y < top + R || bounces > 1) break;
+    let hit = false; for (let r = 0; r < rows.length && !hit; r++) for (let c = 0; c < rowLen(r); c++) if (rows[r].cells[c] >= 0) { const p = cellPos(r, c); if (Math.abs(p.y - y) < 2 * R && Math.hypot(p.x - x, p.y - y) < 2 * R * 0.86) { hit = true; break; } }
+    if (hit) break;
+    if (i % 5 === 0) { ctx.globalAlpha = 1 - len / 700; ctx.beginPath(); ctx.arc(x, y, 3, 0, 6.29); ctx.fill(); }
+  }
+  ctx.globalAlpha = 1;
+}
+function draw() {
+  ctx.setTransform(DPR * K, 0, 0, DPR * K, 0, 0);
+  const g = ctx.createLinearGradient(0, 0, 0, H); g.addColorStop(0, "#1b2f8a"); g.addColorStop(1, "#0d1748"); ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+  for (let i = 0; i < 18; i++) { ctx.fillStyle = "rgba(255,255,255,.06)"; ctx.beginPath(); ctx.arc((i * 97) % W, (i * 131 + t * 12 * (1 + i % 3)) % H, 6 + (i % 5) * 5, 0, 6.29); ctx.fill(); }
+  // tavan
+  rr(LEFT - 6, top - 14 - (dropAnim * RH), W - 2 * LEFT + 12, 14, 4); ctx.fillStyle = "#ffd23f"; ctx.fill();
+  ctx.fillStyle = "#e0a800"; for (let x = LEFT; x < W - LEFT; x += 24) ctx.fillRect(x, top - 14 - dropAnim * RH, 12, 14);
+  // tehlike çizgisi
+  ctx.strokeStyle = "rgba(255,59,78,.55)"; ctx.setLineDash([10, 8]); ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(LEFT, LOSE); ctx.lineTo(W - LEFT, LOSE); ctx.stroke(); ctx.setLineDash([]);
+  if (state !== "menu") {
+    ctx.save(); ctx.translate(0, -dropAnim * RH);
+    for (let r = 0; r < rows.length; r++) for (let c = 0; c < rowLen(r); c++) { const v = rows[r].cells[c]; if (v >= 0) { const p = cellPos(r, c); bubble(p.x, p.y, v); } }
+    ctx.restore();
+    for (const f of falling) bubble(f.x, f.y, f.c);
+    if (state === "play" && !shot) guide();
+    if (shot) bubble(shot.x, shot.y, shot.c);
+    // atıcı
+    ctx.save(); ctx.translate(SX, SY); ctx.rotate(angle + Math.PI / 2);
+    rr(-9, -58, 18, 44, 6); ctx.fillStyle = "#ffd23f"; ctx.fill(); ctx.strokeStyle = "#b77900"; ctx.lineWidth = 2; ctx.stroke();
+    ctx.restore();
+    ctx.fillStyle = "#2a3a9a"; ctx.beginPath(); ctx.arc(SX, SY + 6, 34, Math.PI, 0); ctx.fill();
+    if (!shot && state === "play") bubble(SX, SY, cur);
+    // sıradaki
+    ctx.fillStyle = "#cfd8ff"; ctx.font = "800 11px Segoe UI, sans-serif"; ctx.textAlign = "center"; ctx.fillText("SIRADAKİ", SX - 96, SY - 26);
+    bubble(SX - 96, SY, nxt, R * 0.85);
+    ctx.fillText("değiştir", SX - 96, SY + 34);
+    // kalan atış göstergesi
+    const lim = MISS_LIMIT(); ctx.fillText("TAVAN İNİYOR", SX + 100, SY - 26);
+    for (let i = 0; i < lim; i++) { ctx.fillStyle = i < lim - misses ? "#ffd23f" : "rgba(255,255,255,.2)"; ctx.beginPath(); ctx.arc(SX + 100 - (lim - 1) * 8 + i * 16, SY - 4, 5.5, 0, 6.29); ctx.fill(); }
+    // üst bilgi
+    text(String(score), 20, 52, 30, "#fff", "left");
+    ctx.fillStyle = "#cfd8ff"; ctx.font = "800 12px Segoe UI, sans-serif"; ctx.textAlign = "left"; ctx.fillText("EN İYİ " + best, 22, 72);
+    text("SEVİYE " + level, W - 20, 52, 22, "#ffd23f", "right");
+  }
+  for (const p of parts) { ctx.globalAlpha = Math.max(0, 1 - p.t / p.life); ctx.fillStyle = p.c; ctx.beginPath(); ctx.arc(p.x, p.y, 3.5, 0, 6.29); ctx.fill(); } ctx.globalAlpha = 1;
+  for (const p of popups) { ctx.globalAlpha = Math.min(1, (1 - p.t) * 3); text(p.s, p.x, p.y - p.t * 30, p.big ? 34 : 18, p.big ? "#ffd23f" : "#fff"); } ctx.globalAlpha = 1;
+  if (state === "menu" || state === "over") {
+    ctx.fillStyle = "rgba(8,14,48,.75)"; ctx.fillRect(0, 0, W, H);
+    if (state === "menu") {
+      text("BALONCUK", W / 2, 200, 58, "#ffd23f"); text("ATICI", W / 2, 258, 50, "#fff");
+      ctx.fillStyle = "#e0e6ff"; ctx.font = "700 15px Segoe UI, sans-serif"; ctx.textAlign = "center";
+      ["Fareyle ya da parmağınla nişan al, bırakınca atılır.", "Aynı renkten 3 ya da daha fazla baloncuğu birleştir.", "Tavana bağlı kalmayan baloncuklar düşer: bonus!", "Iska atışlarda tavan aşağı iner. Kırmızı çizgiye dikkat!", "Boşluk tuşu ya da sıradaki topa dokun: renk değiştir."].forEach((l, i) => ctx.fillText(l, W / 2, 310 + i * 26));
+    } else {
+      text("OYUN BİTTİ", W / 2, 250, 50, "#ffd23f"); text(String(score), W / 2, 330, 70, "#fff");
+      ctx.fillStyle = "#e0e6ff"; ctx.font = "800 16px Segoe UI, sans-serif"; ctx.textAlign = "center"; ctx.fillText("Seviye " + level + "  ·  En iyi: " + best, W / 2, 370);
+    }
+    rr(W / 2 - 110, 470, 220, 56, 28); ctx.fillStyle = "#ffd23f"; ctx.fill();
+    ctx.fillStyle = "#3a2400"; ctx.font = "900 20px Segoe UI, sans-serif"; ctx.textAlign = "center"; ctx.fillText(state === "menu" ? "BAŞLA" : "TEKRAR OYNA", W / 2, 505);
+  }
+}
+let last = performance.now();
+function loop(now) { const dt = Math.min(0.033, (now - last) / 1000); last = now; update(dt); draw(); requestAnimationFrame(loop); }
+requestAnimationFrame(loop);
+function toG(e) { const r = cv.getBoundingClientRect(); return { x: (e.clientX - r.left) / r.width * W, y: (e.clientY - r.top) / r.height * H }; }
+function setAim(p) { let a = Math.atan2(p.y - SY, p.x - SX); if (a > 0) a = p.x < SX ? -Math.PI + 0.12 : -0.12; angle = Math.max(-Math.PI + 0.12, Math.min(-0.12, a)); }
+cv.addEventListener("pointermove", e => { if (state === "play") setAim(toG(e)); });
+cv.addEventListener("pointerdown", e => {
+  const p = toG(e);
+  if (state === "menu" || state === "over") { start(); return; }
+  if (state !== "play") return;
+  if (Math.hypot(p.x - (SX - 96), p.y - SY) < 30) { swap(); return; }
+  aiming = true; setAim(p); try { cv.setPointerCapture(e.pointerId); } catch (_) {}
+});
+cv.addEventListener("pointerup", e => { if (!aiming) return; aiming = false; setAim(toG(e)); fire(); });
+addEventListener("keydown", e => {
+  if (state === "menu" || state === "over") { if (e.code === "Space" || e.code === "Enter") start(); return; }
+  if (e.code === "Space") { e.preventDefault(); swap(); }
+  if (e.code === "ArrowLeft") angle = Math.max(-Math.PI + 0.12, angle - 0.04);
+  if (e.code === "ArrowRight") angle = Math.min(-0.12, angle + 0.04);
+  if (e.code === "ArrowUp" || e.code === "Enter") fire();
+});
+})();
+</script>
+</body>
+</html>

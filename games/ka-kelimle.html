@@ -1,0 +1,171 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
+<title>Kelimle</title>
+<meta name="description" content="5 harfli gizli Türkçe kelimeyi 6 denemede bul. Yeşil: harf doğru yerde, sarı: kelimede var ama başka yerde, gri: yok. Günün kelimesi ya da serbest oyun.">
+<meta name="kumbara-tur" content="Bulmaca">
+<meta name="kumbara-boyut" content="m">
+<style>
+  html,body{margin:0;height:100%;overflow:hidden;font-family:"Segoe UI",system-ui,sans-serif;user-select:none;-webkit-user-select:none;touch-action:none}
+  body{display:flex;align-items:center;justify-content:center;background:radial-gradient(circle at 50% 25%,#ffe58a,#c48a00)}
+  canvas{display:block;border-radius:18px;box-shadow:0 20px 50px rgba(80,50,0,.4);margin-top:34px}
+</style>
+<script>window.WG_ESC="addEventListener('keydown',function(e){if(e.code==='Escape'||e.key==='Escape'){try{parent.postMessage('wg-exit','*')}catch(_){}}},true);";addEventListener('keydown',function(e){if(e.code==='Escape'||e.key==='Escape'){try{parent.postMessage('wg-exit','*')}catch(_){}}},true);</script></head>
+<body>
+<canvas id="c"></canvas>
+<script>
+(() => {
+"use strict";
+const W = 520, H = 790;
+const cv = document.getElementById("c"), ctx = cv.getContext("2d");
+let K = 1, DPR = 1;
+function fit() {
+  DPR = Math.min(2, devicePixelRatio || 1);
+  K = Math.min((innerWidth - 16) / W, (innerHeight - 50) / H);
+  cv.width = W * K * DPR; cv.height = H * K * DPR; cv.style.width = W * K + "px"; cv.style.height = H * K + "px";
+}
+addEventListener("resize", fit); fit();
+let AC = null;
+function beep(f, d, type = "triangle", v = 0.04, slide = 0) {
+  if (!AC) return;
+  try { const o = AC.createOscillator(), g = AC.createGain(), t = AC.currentTime; o.type = type; o.frequency.setValueAtTime(f, t);
+    if (slide) o.frequency.exponentialRampToValueAtTime(Math.max(40, f + slide), t + d);
+    g.gain.setValueAtTime(v, t); g.gain.exponentialRampToValueAtTime(0.0001, t + d); o.connect(g); g.connect(AC.destination); o.start(t); o.stop(t + d); } catch (e) {}
+}
+const RAW = `KALEM KİTAP MASAL ARABA ASLAN BAHÇE BALIK BULUT CEVİZ ÇİÇEK ÇORBA DENİZ DOLAP DÜNYA EKMEK ELMAS GÜNEŞ HAVUÇ HAYAT ISLAK İNSAN KABAK KAPAK KARGA KAŞIK KAVUN KEMAN KİRAZ KÖPEK KUZEY KÜÇÜK LİMON MANAV MERAK MEYVE MİDYE MUTLU NEHİR ORMAN ÖĞLEN PARKE PEMBE PERDE PİLAV RADYO SABAH SALON SARAY SEPET SİNEK SOKAK ŞAPKA ŞEKER ŞEHİR TABAK TAVUK TEPSİ TÜRKÜ UZMAN VAPUR YAZAR YOLCU ZAMAN ZEBRA BEYAZ SİYAH YEŞİL KAHVE ÇANTA MAKAS TAHTA SINIF HOROZ İNCİR ARMUT KAYAK TENİS GÜREŞ YÜZME KOMŞU KÖPRÜ ÇATAL BIÇAK FIRIN KEPÇE TABLO SAHNE MÜZİK ŞARKI DAVUL GİTAR BANYO SABUN HAVLU YATAK DUVAR TAVAN BAHAR ROKET ROBOT TOPAÇ ÇADIR DUMAN BİBER SOĞAN MARUL MISIR NOHUT REÇEL TATLI LOKUM HELVA SİMİT AYRAN KEFİR SERÇE KUMRU ŞAHİN ÖRDEK GEYİK KOYUN KATIR PANDA KOALA TİLKİ BÖCEK ÇEKİÇ POLİS PİLOT TERZİ ÇOBAN BEKÇİ ASKER HAKEM YARIŞ ZAFER GALİP SEVGİ HUZUR GÜLÜŞ HAYAL ŞEKİL ÜÇGEN DAİRE RAKAM CÜMLE TATİL PAZAR HAFTA ŞUBAT NİSAN MAYIS KASIM EYLÜL DÜĞÜN PASTA BALON SİHİR EJDER DALGA KABUK YUNUS MARTI KÜREK LİMAN FENER BOĞAZ ÇAYIR SAMAN TARLA YULAF KAVAK ÇINAR SÖĞÜT DİKEN ÇİMEN TOHUM FİDAN GÖVDE ÇORAP GÖMLEK ETEKLİ ELBİSE KAZAK CEKET YELEK TOKAT? BAVUL KUTU? PAKET POSTA MEKTUP KAĞIT KALIP ÇİZGİ RESİM BOYAMA TUVAL FIRÇA HEYKEL MÜZE? SİNEMA ÇİZER KOŞAR UÇMAK UYKU? GECE? GÜNDÜZ AKŞAM SİSLİ KARLI GÜZEL ÇİRKİN UZAK? YAKIN DERİN SIĞ? GENİŞ DAR? TEMİZ KİRLİ SICAK SOĞUK SERİN ILIK? HIZLI YAVAŞ AĞIR? HAFİF KOLAY ZORLU BÜYÜK DOĞRU YANLIŞ CEVAP SORUN ÇÖZÜM FİKİR AKILLI ZEKİ? CESUR KORKAK TEMBEL ÇALIŞ YORGUN NEŞELİ MUTLU ÜZGÜN KIZGIN SAKİN SESLİ SESSİZ`;
+const WORDS = [...new Set(RAW.split(/\s+/).filter(w => w && !w.includes("?") && [...w].length === 5))];
+const ROWS1 = ["ERTYUIOPĞÜ", "ASDFGHJKLŞİ", "ZCVBNMÖÇ"];
+const VOW = "AEIİOÖUÜ";
+let answer = "", guesses = [], cur = "", state = "menu", mode = "daily", t = 0, shakeT = 0, reveal = null, keyState = {}, toast = "", toastT = 0, winRow = -1, winT = 0, stats = { played: 0, won: 0, streak: 0, best: 0, dist: [0, 0, 0, 0, 0, 0], daily: "" };
+try { stats = Object.assign(stats, JSON.parse(localStorage.getItem("kelimle_stats") || "{}")); } catch (e) {}
+function save() { try { localStorage.setItem("kelimle_stats", JSON.stringify(stats)); } catch (e) {} }
+function todayKey() { const d = new Date(); return d.getFullYear() + "-" + (d.getMonth() + 1) + "-" + d.getDate(); }
+function dailyWord() { const d = new Date(), n = Math.floor(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / 864e5); let h = n * 2654435761 % 4294967296; return WORDS[h % WORDS.length]; }
+function start(m) {
+  try { AC = AC || new (window.AudioContext || window.webkitAudioContext)(); AC.resume && AC.resume(); } catch (e) {}
+  mode = m; answer = m === "daily" ? dailyWord() : WORDS[Math.floor(Math.random() * WORDS.length)];
+  guesses = []; cur = ""; keyState = {}; state = "play"; reveal = null; winRow = -1;
+  if (m === "daily" && stats.daily === todayKey() + ":" + answer) { toastMsg("Günün kelimesini bugün zaten oynadın. Serbest oyun açıldı."); mode = "free"; answer = WORDS[Math.floor(Math.random() * WORDS.length)]; }
+}
+function toastMsg(s) { toast = s; toastT = 2; }
+function score(g, a) {
+  const res = Array(5).fill(0), A = [...a], G = [...g], cnt = {};
+  for (let i = 0; i < 5; i++) if (G[i] === A[i]) res[i] = 2; else cnt[A[i]] = (cnt[A[i]] || 0) + 1;
+  for (let i = 0; i < 5; i++) if (res[i] !== 2 && cnt[G[i]]) { res[i] = 1; cnt[G[i]]--; }
+  return res;
+}
+function type(ch) {
+  if (state !== "play" || reveal) return;
+  if (ch === "ENTER") return submit();
+  if (ch === "SİL") { cur = [...cur].slice(0, -1).join(""); return; }
+  if ([...cur].length < 5) { cur += ch; beep(520 + [...cur].length * 30, 0.03, "sine", 0.025); }
+}
+function submit() {
+  const L = [...cur];
+  if (L.length < 5) { shakeT = 0.4; toastMsg("5 harf yazmalısın"); beep(160, 0.12, "square", 0.03); return; }
+  if (!L.some(c => VOW.includes(c))) { shakeT = 0.4; toastMsg("Türkçe kelimede ünlü harf olmalı"); beep(160, 0.12, "square", 0.03); return; }
+  const res = score(cur, answer); guesses.push({ w: cur, res }); cur = ""; reveal = { row: guesses.length - 1, t: 0 };
+}
+function finishReveal() {
+  const g = guesses[guesses.length - 1];
+  [...g.w].forEach((c, i) => { keyState[c] = Math.max(keyState[c] ?? -1, g.res[i]); });
+  reveal = null;
+  if (g.w === answer) {
+    state = "win"; winRow = guesses.length - 1; winT = 0; stats.played++; stats.won++; stats.streak++; stats.best = Math.max(stats.best, stats.streak); stats.dist[guesses.length - 1]++;
+    if (mode === "daily") stats.daily = todayKey() + ":" + answer; save();
+    toastMsg(["DAHİ!", "MUHTEŞEM!", "HARİKA!", "ÇOK İYİ!", "GÜZEL!", "SON ANDA!"][guesses.length - 1]);
+    [523, 659, 784, 1046].forEach((f, i) => setTimeout(() => beep(f, 0.15, "triangle", 0.05), i * 110));
+  } else if (guesses.length >= 6) {
+    state = "lose"; stats.played++; stats.streak = 0; if (mode === "daily") stats.daily = todayKey() + ":" + answer; save(); beep(220, 0.5, "sawtooth", 0.04, -100);
+  }
+}
+function update(dt) {
+  t += dt; shakeT = Math.max(0, shakeT - dt); toastT = Math.max(0, toastT - dt); winT += dt;
+  if (reveal) { reveal.t += dt; const k = Math.floor(reveal.t / 0.28); if (k !== reveal.k && k < 5) { reveal.k = k; beep(300 + [0, 400, 800][guesses[reveal.row].res[k]], 0.06, "triangle", 0.035); } if (reveal.t > 0.28 * 5 + 0.15) finishReveal(); }
+}
+const COLS = ["#8a8f98", "#e8b100", "#2ea84a"];
+function rr(x, y, w, h, r) { ctx.beginPath(); if (ctx.roundRect) ctx.roundRect(x, y, w, h, r); else ctx.rect(x, y, w, h); }
+function text(s, x, y, size, fill = "#fff", align = "center") { ctx.font = `900 ${size}px Segoe UI, sans-serif`; ctx.textAlign = align; ctx.lineJoin = "round"; ctx.strokeStyle = "#3a2400"; ctx.lineWidth = size / 5; ctx.strokeText(s, x, y); ctx.fillStyle = fill; ctx.fillText(s, x, y); }
+const BTN = [];
+function draw() {
+  ctx.setTransform(DPR * K, 0, 0, DPR * K, 0, 0);
+  ctx.fillStyle = "#fff8dc"; ctx.fillRect(0, 0, W, H);
+  BTN.length = 0;
+  text("KELİMLE", W / 2, 52, 36, "#ffd23f");
+  if (state !== "menu") {
+    ctx.fillStyle = "#8a6a20"; ctx.font = "800 12px Segoe UI"; ctx.textAlign = "center"; ctx.fillText(mode === "daily" ? "GÜNÜN KELİMESİ" : "SERBEST OYUN", W / 2, 76);
+    const S = 62, G = 8, gx = (W - (5 * S + 4 * G)) / 2, gy = 96;
+    for (let r = 0; r < 6; r++) {
+      const g = guesses[r], isCur = r === guesses.length && state === "play";
+      const word = g ? [...g.w] : isCur ? [...cur] : [];
+      const dx = isCur && shakeT > 0 ? Math.sin(shakeT * 60) * 8 * shakeT / 0.4 : 0;
+      for (let i = 0; i < 5; i++) {
+        let x = gx + i * (S + G) + dx, y = gy + r * (S + G), fill = "#fff", stroke = word[i] ? "#b09a60" : "#e3d6ae", col = "#3a2400", sy = 1;
+        if (g) {
+          const shown = !(reveal && reveal.row === r) || reveal.t > 0.28 * (i + 0.5);
+          if (reveal && reveal.row === r) { const lt = reveal.t - 0.28 * i; if (lt > 0 && lt < 0.28) sy = Math.abs(Math.cos(lt / 0.28 * Math.PI)); }
+          if (shown) { fill = COLS[g.res[i]]; stroke = fill; col = "#fff"; }
+        }
+        if (r === winRow) y -= Math.max(0, Math.sin(Math.min(Math.PI, (winT - i * 0.1) * 8))) * 16;
+        ctx.save(); ctx.translate(x + S / 2, y + S / 2); ctx.scale(1, sy);
+        rr(-S / 2, -S / 2, S, S, 10); ctx.fillStyle = fill; ctx.fill(); ctx.strokeStyle = stroke; ctx.lineWidth = 3; ctx.stroke();
+        if (word[i]) { ctx.fillStyle = col; ctx.font = "900 32px Segoe UI"; ctx.textAlign = "center"; ctx.fillText(word[i], 0, 12); }
+        ctx.restore();
+      }
+    }
+    // klavye
+    const ky = 530, kh = 56, kg = 5;
+    ROWS1.forEach((row, ri) => {
+      const keys = [...row]; if (ri === 2) { keys.unshift("ENTER"); keys.push("SİL"); }
+      const units = keys.reduce((a, k) => a + (k.length > 1 ? 1.6 : 1), 0), kw = (W - 24 - (keys.length - 1) * kg) / Math.max(units, 11);
+      let x = (W - (units * kw + (keys.length - 1) * kg)) / 2;
+      for (const k of keys) {
+        const w = k.length > 1 ? kw * 1.6 : kw, y = ky + ri * (kh + 8), st = keyState[k];
+        BTN.push({ x, y, w, h: kh, k });
+        rr(x, y, w, kh, 8); ctx.fillStyle = st === undefined ? "#efe2ba" : COLS[st]; ctx.fill();
+        ctx.fillStyle = st === undefined ? "#3a2400" : "#fff"; ctx.font = `900 ${k.length > 1 ? 12 : 19}px Segoe UI`; ctx.textAlign = "center"; ctx.fillText(k, x + w / 2, y + kh / 2 + (k.length > 1 ? 5 : 7));
+        x += w + kg;
+      }
+    });
+  }
+  if (toastT > 0) { ctx.globalAlpha = Math.min(1, toastT * 3); ctx.font = "800 15px Segoe UI"; const w = ctx.measureText(toast).width + 30; rr(W / 2 - w / 2, 486, w, 36, 18); ctx.fillStyle = "#3a2400"; ctx.fill(); ctx.fillStyle = "#fff"; ctx.textAlign = "center"; ctx.fillText(toast, W / 2, 509); ctx.globalAlpha = 1; }
+  if (state === "menu" || ((state === "win" || state === "lose") && winT > 1.3) || (state === "lose")) {
+    if (state !== "menu" && state === "lose" && reveal) return;
+    ctx.fillStyle = "rgba(255,248,220,.95)"; ctx.fillRect(0, state === "menu" ? 0 : 90, W, state === "menu" ? H : 420);
+    let y0;
+    if (state === "menu") {
+      text("KELİMLE", W / 2, 170, 64, "#ffd23f");
+      ctx.fillStyle = "#6b5520"; ctx.font = "700 15px Segoe UI"; ctx.textAlign = "center";
+      ["5 harfli gizli kelimeyi 6 denemede bul.", "Her denemeden sonra harfler renklenir:"].forEach((l, i) => ctx.fillText(l, W / 2, 220 + i * 24));
+      [["K", 2, "doğru yerde"], ["A", 1, "var, başka yerde"], ["L", 0, "kelimede yok"]].forEach(([c, s, l], i) => { const x = 70 + i * 135, y = 270; rr(x, y, 40, 40, 8); ctx.fillStyle = COLS[s]; ctx.fill(); ctx.fillStyle = "#fff"; ctx.font = "900 22px Segoe UI"; ctx.textAlign = "center"; ctx.fillText(c, x + 20, y + 28); ctx.fillStyle = "#6b5520"; ctx.font = "700 12px Segoe UI"; ctx.fillText(l, x + 20, y + 58); });
+      y0 = 370;
+    } else {
+      if (state === "win") text("BİLDİN!", W / 2, 160, 48, "#2ea84a"); else text("KELİME: " + answer, W / 2, 160, 38, "#e11d2e");
+      ctx.fillStyle = "#6b5520"; ctx.font = "800 14px Segoe UI"; ctx.textAlign = "center";
+      ctx.fillText("Oynanan " + stats.played + "  ·  Kazanılan %" + (stats.played ? Math.round(stats.won / stats.played * 100) : 0) + "  ·  Seri " + stats.streak + "  ·  En uzun " + stats.best, W / 2, 196);
+      const mx = Math.max(1, ...stats.dist);
+      stats.dist.forEach((n, i) => { const y = 216 + i * 24, w = 30 + n / mx * 300; ctx.fillStyle = "#6b5520"; ctx.font = "800 13px Segoe UI"; ctx.textAlign = "right"; ctx.fillText(String(i + 1), 96, y + 15); rr(104, y, w, 20, 5); ctx.fillStyle = state === "win" && i === guesses.length - 1 ? "#2ea84a" : "#c9b98a"; ctx.fill(); ctx.fillStyle = "#fff"; ctx.textAlign = "right"; ctx.fillText(String(n), 104 + w - 6, y + 15); });
+      y0 = 370;
+    }
+    [["GÜNÜN KELİMESİ", "daily"], ["SERBEST OYUN", "free"]].forEach(([l, m], i) => { const x = W / 2 - 230 + i * 240, y = y0; BTN.push({ x, y, w: 220, h: 54, m }); rr(x, y, 220, 54, 27); ctx.fillStyle = i ? "#e11d2e" : "#ffd23f"; ctx.fill(); ctx.fillStyle = i ? "#fff" : "#3a2400"; ctx.font = "900 17px Segoe UI"; ctx.textAlign = "center"; ctx.fillText(l, x + 110, y + 34); });
+  }
+}
+let last = performance.now();
+function loop(now) { const dt = Math.min(0.05, (now - last) / 1000); last = now; update(dt); draw(); requestAnimationFrame(loop); }
+requestAnimationFrame(loop);
+function toG(e) { const r = cv.getBoundingClientRect(); return { x: (e.clientX - r.left) / r.width * W, y: (e.clientY - r.top) / r.height * H }; }
+cv.addEventListener("pointerdown", e => {
+  const p = toG(e);
+  for (let i = BTN.length - 1; i >= 0; i--) { const b = BTN[i]; if (p.x >= b.x && p.x <= b.x + b.w && p.y >= b.y && p.y <= b.y + b.h) { if (b.m) start(b.m); else type(b.k); return; } }
+});
+addEventListener("keydown", e => {
+  if (state !== "play") { if (e.key === "Enter") start("free"); return; }
+  if (e.key === "Enter") type("ENTER"); else if (e.key === "Backspace") type("SİL");
+  else if (e.key.length === 1) { const c = e.key.toLocaleUpperCase("tr"); if ("ABCÇDEFGĞHIİJKLMNOÖPRSŞTUÜVYZ".includes(c)) type(c); }
+});
+})();
+</script>
+</body>
+</html>

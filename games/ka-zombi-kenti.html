@@ -1,0 +1,1322 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
+<title>Zombi Kenti</title>
+<meta name="description" content="Zombilerden kaç, hayatta kalanları kurtar, şehrini kur; silahını ve kıyafetini yükselt.">
+<meta name="kumbara-tur" content="Aksiyon">
+<meta name="kumbara-boyut" content="x">
+<style>
+  html,body{margin:0;height:100%;overflow:hidden;background:#0e1116;color:#fff;
+    font-family:"Segoe UI",system-ui,-apple-system,sans-serif;user-select:none;-webkit-user-select:none;touch-action:none}
+  canvas{display:block}
+  .hud{position:fixed;pointer-events:none;z-index:2}
+  #stats{top:10px;left:10px;background:rgba(10,14,22,.74);border-radius:14px;padding:10px 14px;width:220px;font-size:13px;line-height:1.5}
+  .bar{height:9px;border-radius:6px;background:#3a2025;overflow:hidden;margin:1px 0 5px}
+  .bar i{display:block;height:100%;width:100%;transition:width .15s}
+  #hpBar{background:linear-gradient(90deg,#ff4d5e,#ff8a5e)}
+  #stBar{background:linear-gradient(90deg,#4dc3ff,#8be0ff)}
+  #wallBar{background:linear-gradient(90deg,#c08a4a,#e8c07a)}
+  .lbl{display:flex;justify-content:space-between;font-size:12px;opacity:.85}
+  #stats b{color:#ffd166}
+  #clock{top:10px;left:50%;transform:translateX(-50%);background:rgba(10,14,22,.74);border-radius:14px;padding:8px 18px;text-align:center;min-width:220px}
+  #clock .t{font-size:18px;font-weight:700}
+  #clock .p{font-size:13px;opacity:.85}
+  #clock .bar{height:6px;background:#222a3a;margin-top:5px}
+  #cBar{width:0;background:#ffd166}
+  #mission{margin-top:6px;font-size:12px;color:#9be15d;max-width:300px}
+  #boss{top:96px;left:50%;transform:translateX(-50%);width:min(420px,70vw);display:none;text-align:center;font-weight:800;font-size:13px;letter-spacing:2px;color:#ff8080}
+  #boss .bar{height:12px;background:#3a1015;border:2px solid #ff4d5e}
+  #bossBar{background:linear-gradient(90deg,#b0102a,#ff4d5e)}
+  #btns{top:10px;right:10px;display:flex;gap:8px;pointer-events:auto;flex-wrap:wrap;justify-content:flex-end;max-width:48vw}
+  .b{border:0;border-radius:12px;padding:9px 13px;font:inherit;font-size:13px;font-weight:700;color:#fff;background:#2b6cff;cursor:pointer;box-shadow:0 3px 10px rgba(0,0,0,.3)}
+  .b:hover{filter:brightness(1.12)}
+  .b.gray{background:#3a4255}
+  .b.green{background:#1fa86b}
+  .b.red{background:#d33a4a}
+  .b:disabled{opacity:.4;cursor:default;filter:none}
+  #weap{bottom:10px;left:50%;transform:translateX(-50%);background:rgba(10,14,22,.74);border-radius:14px;padding:8px 16px;font-size:14px;display:flex;gap:18px;align-items:center}
+  #weap b{color:#ffd166;font-size:18px}
+  #mini{bottom:10px;right:10px;border-radius:12px;background:rgba(10,14,22,.72);border:2px solid rgba(255,255,255,.12)}
+  #toast{bottom:84px;left:50%;transform:translateX(-50%);display:flex;flex-direction:column;align-items:center;gap:6px;width:90vw}
+  #toast div{background:rgba(10,14,22,.88);padding:8px 16px;border-radius:999px;font-size:14px;animation:fade 3.4s forwards;text-align:center}
+  #toast div.gold{background:#3b2f0a;color:#ffd166;border:1px solid #ffd166}
+  @keyframes fade{0%{opacity:0;transform:translateY(8px)}8%{opacity:1;transform:none}80%{opacity:1}100%{opacity:0}}
+  #hint{bottom:10px;left:10px;font-size:11px;opacity:.55;max-width:300px}
+  #touch{position:fixed;right:14px;bottom:186px;display:none;flex-direction:column;gap:10px;z-index:3}
+  #touch button{width:66px;height:66px;border-radius:50%;border:0;font:800 12px "Segoe UI",sans-serif;color:#fff;background:rgba(43,108,255,.75)}
+  #touch button.on{background:rgba(31,168,107,.9)}
+  .screen{position:fixed;inset:0;z-index:5;display:none;align-items:center;justify-content:center;background:rgba(6,8,14,.72)}
+  .screen.show{display:flex}
+  .box{background:#161b26;border-radius:20px;padding:22px 24px;width:min(600px,92vw);max-height:88vh;overflow:auto;box-shadow:0 20px 60px rgba(0,0,0,.5)}
+  .box h1{margin:0 0 6px;font-size:36px;letter-spacing:1px;color:#9be15d}
+  .box h2{margin:0 0 4px;font-size:24px}
+  .box h3{margin:16px 0 8px;font-size:15px;color:#ffd166;letter-spacing:.5px}
+  .box p,.box li{color:#c9d1e0;font-size:14px;line-height:1.5}
+  .box ul{padding-left:20px;margin:8px 0 14px}
+  .item{display:flex;align-items:center;gap:12px;background:#1e2533;border-radius:14px;padding:9px 12px;margin-bottom:7px}
+  .item .info{flex:1}
+  .item .info b{display:block;font-size:14px}
+  .item .info small{color:#9aa4b8;font-size:12px}
+  .item .cost{font-size:12px;color:#ffd166;white-space:nowrap;text-align:right}
+  .tag{font-size:11px;padding:3px 8px;border-radius:999px;background:#2a3346;color:#9aa4b8;white-space:nowrap}
+  .tag.on{background:#1fa86b;color:#fff}
+  .warn{background:#3b2a16;color:#ffcf8a;border-radius:10px;padding:8px 12px;font-size:13px;margin-bottom:10px}
+  .roles{display:flex;gap:8px;flex-wrap:wrap;margin:4px 0 8px}
+  .roles span{background:#1e2533;border-radius:10px;padding:6px 10px;font-size:12px}
+  .row{display:flex;justify-content:flex-end;gap:8px;margin-top:12px}
+  @media (max-width:760px){#stats{font-size:12px;width:170px;padding:8px 10px}#clock{min-width:150px;padding:6px 10px}#clock .t{font-size:15px}#hint{display:none}#mini{width:110px;height:110px}#btns .b{padding:7px 9px;font-size:12px}#weap{bottom:126px;font-size:12px}}
+</style>
+<script>window.WG_ESC="addEventListener('keydown',function(e){if(e.code==='Escape'||e.key==='Escape'){try{parent.postMessage('wg-exit','*')}catch(_){}}},true);";addEventListener('keydown',function(e){if(e.code==='Escape'||e.key==='Escape'){try{parent.postMessage('wg-exit','*')}catch(_){}}},true);</script></head>
+<body>
+<canvas id="c"></canvas>
+
+<div class="hud" id="stats">
+  <div class="lbl"><span>Can</span><span id="hpTxt"></span></div><div class="bar"><i id="hpBar"></i></div>
+  <div class="lbl"><span>Dayanıklılık</span></div><div class="bar"><i id="stBar"></i></div>
+  <div class="lbl"><span>Sur</span><span id="wallTxt"></span></div><div class="bar"><i id="wallBar"></i></div>
+  Para: <b id="sPara">0</b> &nbsp; Malzeme: <b id="sMal">0</b><br>
+  Nüfus: <b id="sPop">0</b> &nbsp; Yanında: <b id="sFol">0</b><br>
+  Kıyafet: <span id="sArm"></span>
+</div>
+<div class="hud" id="clock"><div class="t" id="cDay">Gün 1</div><div class="p" id="cPhase">Gündüz</div><div class="bar"><i id="cBar"></i></div><div id="mission"></div></div>
+<div class="hud" id="boss"><div id="bossName">DEV ZOMBİ</div><div class="bar"><i id="bossBar"></i></div></div>
+<div class="hud" id="btns">
+  <button class="b green" id="bCity">Şehir (B)</button>
+  <button class="b" id="bShop">Mağaza (M)</button>
+  <button class="b gray" id="bPause">Duraklat (P)</button>
+  <button class="b gray" id="bSound">Ses: Açık</button>
+</div>
+<div class="hud" id="weap"><span id="wName">Tabanca</span><span>Şarjör <b id="wAmmo">12/12</b></span><span>Bomba <b id="wNade">2</b></span></div>
+<canvas class="hud" id="mini" width="160" height="160"></canvas>
+<div class="hud" id="toast"></div>
+<div class="hud" id="hint">WASD/Ok: hareket · Shift: koş · Ateş otomatik · R: doldur · G: bomba · B: Şehir · M: Mağaza · P: Duraklat</div>
+<div id="touch"><button id="tRun">KOŞ</button><button id="tNade">BOMBA</button><button id="tRel">DOLDUR</button></div>
+
+<div class="screen show" id="startScr">
+  <div class="box">
+    <h1>ZOMBİ KENTİ</h1>
+    <p>Dünya zombilerle doldu. Elinde bir tabanca ve küçük bir sığınak var. Hayatta kalanları bul, şehrine getir, şehrini büyüt.</p>
+    <ul>
+      <li><b>Hareket:</b> WASD veya ok tuşları, <b>Shift</b> ile koş. Dokunmatikte ekrana basılı tutup sürükle.</li>
+      <li><b>Ateş:</b> Otomatik, görüş alanındaki en yakın zombiye. Şarjör bitince kendiliğinden doldurursun (R). <b>G</b> ile el bombası at.</li>
+      <li><b>Kurtarma:</b> "Yardım" diye bağıran insanlara yaklaş, seni takip ederler. Her birinin bir mesleği var: Çiftçi, Asker, Mühendis, Doktor.</li>
+      <li><b>Yağma:</b> Kapısı sarı yanan binaların önünde bekle, içinden malzeme, para, can paketi ve bomba çıkar.</li>
+      <li><b>Şehir:</b> Ev, çiftlik, kule ve atölye kur; kuleleri yükselt; suru onar.</li>
+      <li><b>Gece:</b> Zombi dalgaları şehre saldırır. Her 5. gece bir Dev Zombi gelir!</li>
+    </ul>
+    <div class="row"><button class="b green" id="bStart" style="font-size:18px;padding:12px 26px">Başla</button></div>
+  </div>
+</div>
+<div class="screen" id="panel"><div class="box" id="panelBox"></div></div>
+
+<script>
+(() => {
+"use strict";
+// ================== AYARLAR ==================
+const WORLD = 3200, CELL = 400, GW = WORLD / CELL;
+const BASE = { x: 1300, y: 1300, w: 600, h: 600, cx: 1600, cy: 1600 };
+const DAY_LEN = 80;
+const nightLen = d => Math.min(75, 42 + d * 3);
+
+const WEAPONS = [
+  { name: "Tabanca",      cost: 0,    dmg: 12, rate: 2.6, range: 290, pellets: 1, spread: 0.05, speed: 900,  pierce: 0, color: "#ffe066", mag: 12, reload: 1.0 },
+  { name: "Pompalı",      cost: 150,  dmg: 10, rate: 1.4, range: 230, pellets: 6, spread: 0.6,  speed: 850,  pierce: 0, color: "#ffb347", mag: 6,  reload: 1.5 },
+  { name: "Makineli",     cost: 450,  dmg: 9,  rate: 9,   range: 330, pellets: 1, spread: 0.10, speed: 1100, pierce: 0, color: "#ffd23f", mag: 40, reload: 1.8, ws: true },
+  { name: "Lazer Tüfeği", cost: 1000, dmg: 28, rate: 5,   range: 430, pellets: 1, spread: 0,    speed: 1600, pierce: 3, color: "#5ef0ff", mag: 30, reload: 1.3, ws: true }
+];
+const ARMORS = [
+  { name: "Tişört",           cost: 0,   hp: 100, armor: 0,    speed: 1,    shirt: "#3f7fd9", pants: "#2c3e66" },
+  { name: "Deri Ceket",       cost: 120, hp: 140, armor: 0.10, speed: 1,    shirt: "#8b5a2b", pants: "#3a2a1e" },
+  { name: "Asker Üniforması", cost: 380, hp: 190, armor: 0.25, speed: 1.06, shirt: "#5a7034", pants: "#3e4d22", helmet: "#4a5d23", ws: true },
+  { name: "Zırhlı Takım",     cost: 900, hp: 260, armor: 0.40, speed: 1.08, shirt: "#6b7584", pants: "#3b414c", helmet: "#2f3640", ws: true }
+];
+const BUILD = {
+  ev:      { name: "Ev",             desc: "+4 nüfus kapasitesi",                   para: 20,  mal: 30 },
+  ciftlik: { name: "Çiftlik",        desc: "Her 4 saniyede +4 para",                para: 40,  mal: 40 },
+  kule:    { name: "Savunma Kulesi", desc: "Zombilere otomatik ateş eder, yükseltilebilir", para: 80,  mal: 60 },
+  atolye:  { name: "Atölye",         desc: "Gelişmiş silah ve kıyafetleri açar",     para: 100, mal: 80, max: 1 }
+};
+const ROLES = {
+  ciftci:   { name: "Çiftçi",   desc: "+2 para gelir",           shirt: "#7cb342", hat: "#d9b26a" },
+  asker:    { name: "Asker",    desc: "Şehri tüfekle korur",      shirt: "#5a7034", hat: "#4a5d23" },
+  muhendis: { name: "Mühendis", desc: "Suru hızlı onarır",        shirt: "#f08a24", hat: "#ffd23f" },
+  doktor:   { name: "Doktor",   desc: "Şehirdeyken canını doldurur", shirt: "#f4f6f8", hat: null }
+};
+const ROLE_KEYS = Object.keys(ROLES);
+const PLOTS = [];
+for (let j = 0; j < 4; j++) for (let i = 0; i < 4; i++) {
+  if ((i === 1 || i === 2) && (j === 1 || j === 2)) continue;
+  PLOTS.push({ x: BASE.x + 75 + i * 150, y: BASE.y + 75 + j * 150 });
+}
+const LAMPS = [[BASE.x + 20, BASE.y + 20], [BASE.x + BASE.w - 20, BASE.y + 20], [BASE.x + 20, BASE.y + BASE.h - 20], [BASE.x + BASE.w - 20, BASE.y + BASE.h - 20], [BASE.cx, BASE.cy - 70], [BASE.cx, BASE.cy + 70]];
+
+// ================== YARDIMCILAR ==================
+const $ = id => document.getElementById(id);
+const rand = (a, b) => a + Math.random() * (b - a);
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const dist2 = (a, b) => (a.x - b.x) ** 2 + (a.y - b.y) ** 2;
+const inBase = (x, y, m = 0) => x > BASE.x - m && x < BASE.x + BASE.w + m && y > BASE.y - m && y < BASE.y + BASE.h + m;
+let seed = 98765;
+const srand = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+const pick = a => a[Math.random() * a.length | 0];
+
+const cv = $("c"), ctx = cv.getContext("2d");
+const mini = $("mini"), mctx = mini.getContext("2d");
+const light = document.createElement("canvas"), lctx = light.getContext("2d");
+let VW = 0, VH = 0, DPR = 1;
+function resize() {
+  DPR = Math.min(2, window.devicePixelRatio || 1);
+  VW = innerWidth; VH = innerHeight;
+  cv.width = VW * DPR; cv.height = VH * DPR; cv.style.width = VW + "px"; cv.style.height = VH + "px";
+  ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+  light.width = Math.ceil(VW / 2); light.height = Math.ceil(VH / 2);
+}
+addEventListener("resize", resize); resize();
+function rr(c, x, y, w, h, r) { c.beginPath(); if (c.roundRect) c.roundRect(x, y, w, h, r); else c.rect(x, y, w, h); }
+
+// ================== SES ==================
+let AC = null, soundOn = true, lastShot = 0;
+function beep(freq, dur, type = "square", vol = 0.04, slide = 0) {
+  if (!soundOn || !AC) return;
+  try {
+    const o = AC.createOscillator(), g = AC.createGain(), t = AC.currentTime;
+    o.type = type; o.frequency.setValueAtTime(freq, t);
+    if (slide) o.frequency.exponentialRampToValueAtTime(Math.max(40, freq + slide), t + dur);
+    g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    o.connect(g); g.connect(AC.destination); o.start(t); o.stop(t + dur);
+  } catch (e) {}
+}
+function noise(dur, vol = 0.12) {
+  if (!soundOn || !AC) return;
+  try {
+    const n = AC.sampleRate * dur | 0, buf = AC.createBuffer(1, n, AC.sampleRate), d = buf.getChannelData(0);
+    for (let i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / n, 2);
+    const s = AC.createBufferSource(), g = AC.createGain(); s.buffer = buf; g.gain.value = vol;
+    s.connect(g); g.connect(AC.destination); s.start();
+  } catch (e) {}
+}
+
+// ================== DÜNYA: ENGELLER ==================
+// k: "rect" (bina, araba) ya da "circ" (ağaç). Binalar mermiyi ve görüşü keser.
+const OBS = [], GRID = Array.from({ length: GW * GW }, () => []);
+let STAMP = 0;
+function addObs(o) {
+  if (o.k === "rect") { o.x0 = o.x; o.y0 = o.y; o.x1 = o.x + o.w; o.y1 = o.y + o.h; }
+  else { o.x0 = o.x - o.r; o.y0 = o.y - o.r; o.x1 = o.x + o.r; o.y1 = o.y + o.r; }
+  OBS.push(o);
+  for (let cy = Math.max(0, Math.floor(o.y0 / CELL)); cy <= Math.min(GW - 1, Math.floor(o.y1 / CELL)); cy++)
+    for (let cx = Math.max(0, Math.floor(o.x0 / CELL)); cx <= Math.min(GW - 1, Math.floor(o.x1 / CELL)); cx++) GRID[cy * GW + cx].push(o);
+}
+function eachObs(x, y, r, fn) {
+  STAMP++;
+  const x0 = Math.max(0, Math.floor((x - r) / CELL)), x1 = Math.min(GW - 1, Math.floor((x + r) / CELL));
+  const y0 = Math.max(0, Math.floor((y - r) / CELL)), y1 = Math.min(GW - 1, Math.floor((y + r) / CELL));
+  for (let cy = y0; cy <= y1; cy++) for (let cx = x0; cx <= x1; cx++) for (const o of GRID[cy * GW + cx]) {
+    if (o._s === STAMP) continue; o._s = STAMP;
+    if (fn(o) === true) return true;
+  }
+  return false;
+}
+const overlapRect = (x, y, r, o) => { const cx = clamp(x, o.x0, o.x1), cy = clamp(y, o.y0, o.y1); return (x - cx) ** 2 + (y - cy) ** 2 < r * r; };
+const overlapObs = (x, y, r, o) => o.k === "rect" ? overlapRect(x, y, r, o) : (x - o.x) ** 2 + (y - o.y) ** 2 < (o.r * 0.8 + r) ** 2;
+function rectPush(e, r, o) {
+  const cx = clamp(e.x, o.x0, o.x1), cy = clamp(e.y, o.y0, o.y1), dx = e.x - cx, dy = e.y - cy, d2 = dx * dx + dy * dy;
+  if (d2 >= r * r) return false;
+  if (d2 > 1e-4) { const d = Math.sqrt(d2); e.x += dx / d * (r - d); e.y += dy / d * (r - d); }
+  else {
+    const l = e.x - o.x0, rt = o.x1 - e.x, t = e.y - o.y0, b = o.y1 - e.y, m = Math.min(l, rt, t, b);
+    if (m === l) e.x = o.x0 - r; else if (m === rt) e.x = o.x1 + r; else if (m === t) e.y = o.y0 - r; else e.y = o.y1 + r;
+  }
+  return true;
+}
+let BASE_RECTS = [];
+function rebuildBaseRects() {
+  BASE_RECTS = [];
+  G.plots.forEach((b, i) => { if (b) { const p = PLOTS[i]; BASE_RECTS.push({ k: "rect", x0: p.x - 40, y0: p.y - 34, x1: p.x + 40, y1: p.y + 34 }); } });
+}
+function collide(e, r) {
+  let hit = false;
+  eachObs(e.x, e.y, r + 4, o => {
+    if (o.k === "rect") { if (rectPush(e, r, o)) hit = true; }
+    else { const dx = e.x - o.x, dy = e.y - o.y, d = Math.hypot(dx, dy) || 0.01, m = o.r * 0.8 + r; if (d < m) { e.x += dx / d * (m - d); e.y += dy / d * (m - d); hit = true; } }
+  });
+  if (inBase(e.x, e.y, r + 10)) for (const o of BASE_RECTS) if (rectPush(e, r, o)) hit = true;
+  e.x = clamp(e.x, 12, WORLD - 12); e.y = clamp(e.y, 12, WORLD - 12);
+  return hit;
+}
+function blocked(x, y, r) {
+  if (x < r || y < r || x > WORLD - r || y > WORLD - r) return true;
+  if (eachObs(x, y, r + 4, o => overlapObs(x, y, r, o))) return true;
+  if (inBase(x, y, r + 10)) for (const o of BASE_RECTS) if (overlapRect(x, y, r, o)) return true;
+  return false;
+}
+const wallAt = (x, y) => eachObs(x, y, 1, o => o.wall && x > o.x0 && x < o.x1 && y > o.y0 && y < o.y1);
+function los(x1, y1, x2, y2) {
+  const d = Math.hypot(x2 - x1, y2 - y1), n = Math.ceil(d / 18);
+  for (let i = 1; i < n; i++) { const t = i / n; if (wallAt(x1 + (x2 - x1) * t, y1 + (y2 - y1) * t)) return false; }
+  return true;
+}
+
+// Yıkık binalar, ağaçlar, arabalar
+const RUINS = [], TREES = [], CARS = [];
+for (let by = 0; by < WORLD; by += CELL) for (let bx = 0; bx < WORLD; bx += CELL) {
+  if (inBase(bx + 200, by + 200, 250)) continue;
+  const mine = [];
+  const n = srand() < 0.55 ? 2 : 1;
+  for (let k = 0; k < n; k++) {
+    for (let tr = 0; tr < 8; tr++) {
+      const w = 90 + srand() * 110, h = 80 + srand() * 100;
+      const x = bx + 50 + srand() * (300 - w), y = by + 50 + srand() * (280 - h);
+      if (mine.some(m => x < m.x + m.w + 50 && x + w + 50 > m.x && y < m.y + m.h + 60 && y + h + 60 > m.y)) continue;
+      const g = 70 + (srand() * 40 | 0);
+      const ru = { k: "rect", wall: true, x, y, w, h, col: `rgb(${g},${g - 4},${g - 8})`, roof: `rgb(${g - 18},${g - 20},${g - 24})`, broken: srand() < 0.5, cut: srand(),
+        door: srand() < 0.65, lootDay: -9, dx: x + w / 2, dy: y + h + 16 };
+      mine.push(ru); RUINS.push(ru); addObs(ru); break;
+    }
+  }
+  for (let k = 0; k < 4; k++) {
+    const t = { k: "circ", x: bx + 45 + srand() * 310, y: by + 45 + srand() * 310, r: 13 + srand() * 12 };
+    if (mine.some(m => t.x > m.x - 40 && t.x < m.x + m.w + 40 && t.y > m.y - 40 && t.y < m.y + m.h + 50)) continue;
+    TREES.push(t); addObs(t);
+  }
+}
+const CAR_COLS = ["#8a3b3b", "#3b5a8a", "#6a6a3b", "#4a4a4a", "#7a5a2b", "#2b6a5a", "#9a9aa0"];
+for (let k = CELL; k < WORLD; k += CELL) for (let s = 0; s < GW; s++) {
+  if (srand() > 0.35) continue;
+  const along = s * CELL + 90 + srand() * 220, horiz = srand() < 0.5, lane = srand() < 0.5 ? -26 : 2;
+  const c = horiz ? { x: along, y: k + lane, w: 58, h: 24 } : { x: k + lane, y: along, w: 24, h: 58 };
+  if (inBase(c.x + c.w / 2, c.y + c.h / 2, 80)) continue;
+  const car = { k: "rect", x: c.x, y: c.y, w: c.w, h: c.h, horiz, col: CAR_COLS[srand() * CAR_COLS.length | 0], burnt: srand() < 0.3 };
+  CARS.push(car); addObs(car);
+}
+
+// ================== OYUN DURUMU ==================
+let G = null, running = false, paused = false;
+const keys = {};
+const joy = { on: false, ox: 0, oy: 0, dx: 0, dy: 0 };
+let touchRun = false;
+
+function newGame() {
+  G = {
+    day: 1, phase: "day", phaseT: 0, warned: false, nightKills: 0,
+    para: 40, mal: 25, pop: 0, cap: 5, wall: 300, wallMax: 300,
+    weapon: 0, armor: 0, dmgLv: 0, nades: 2,
+    p: { x: BASE.cx, y: BASE.cy, hp: 100, st: 100, stT: 0, face: 0, cool: 0, hurt: 0, walk: 0, moving: false, ammo: 12, rel: 0, flash: 0 },
+    zombies: [], bullets: [], acid: [], nadesF: [], survivors: [], drops: [], crates: [], residents: [], fx: [], texts: [], decals: [], booms: [],
+    plots: PLOTS.map(() => null), incomeT: 0, waveLeft: 0, waveT: 0, capWarnT: 0, lootT: 0, lootR: null,
+    deadT: 0, shake: 0, kills: 0, rescued: 0, looted: 0, mi: 0, hudT: 0, boss: null
+  };
+  rebuildBaseRects();
+  refillWorld();
+  for (let i = 0; i < 12; i++) spawnZombie(false);
+  updateHud();
+}
+
+function randomFree(r, minFromPlayer, tries = 40) {
+  for (let i = 0; i < tries; i++) {
+    const x = rand(60, WORLD - 60), y = rand(60, WORLD - 60);
+    if (inBase(x, y, 180)) continue;
+    if (minFromPlayer && G && Math.hypot(x - G.p.x, y - G.p.y) < minFromPlayer) continue;
+    if (blocked(x, y, r + 6)) continue;
+    return { x, y };
+  }
+  return { x: 200, y: 200 };
+}
+
+function makeSurvivor(x, y) {
+  const role = pick(ROLE_KEYS);
+  return { x, y, follow: false, hp: 3, hitT: 0, walk: rand(0, 6), role, stuck: 0 };
+}
+function refillWorld() {
+  const waiting = G.survivors.filter(s => !s.follow).length;
+  for (let i = waiting; i < 6 + Math.min(6, G.day); i++) { const q = randomFree(14, 450); G.survivors.push(makeSurvivor(q.x, q.y)); }
+  for (let i = G.crates.length; i < 26; i++) G.crates.push(randomFree(16, 300));
+}
+
+function zombieStats(type) {
+  const d = G.day;
+  switch (type) {
+    case "fast":    return { hp: 18 + d * 3,   speed: 112 + d * 3, r: 11, dmg: 7,  col: "#b6d94c", shirt: "#7a6a8f", loot: 3 };
+    case "tank":    return { hp: 150 + d * 22, speed: 38 + d,      r: 22, dmg: 22, col: "#4e7d3a", shirt: "#5a3b2a", loot: 14 };
+    case "bomber":  return { hp: 40 + d * 5,   speed: 62 + d * 2,  r: 17, dmg: 0,  col: "#a4b84a", shirt: "#c98b4a", loot: 6 };
+    case "spitter": return { hp: 28 + d * 4,   speed: 70,          r: 13, dmg: 6,  col: "#8fc7a0", shirt: "#6a3d7a", loot: 6 };
+    case "boss":    return { hp: 1500 + d * 120, speed: 44,        r: 34, dmg: 45, col: "#3f6b2e", shirt: "#3a2a22", loot: 160 };
+    default:        return { hp: 30 + d * 5,   speed: 52 + d * 2.5, r: 14, dmg: 10, col: "#6dbb4a", shirt: "#7d5c49", loot: 4 };
+  }
+}
+function pickType() {
+  const d = G.day, w = [["normal", 1]];
+  if (d >= 2) w.push(["fast", Math.min(0.5, 0.12 + d * 0.04)]);
+  if (d >= 3) { w.push(["tank", Math.min(0.25, 0.05 + d * 0.02)]); w.push(["bomber", Math.min(0.22, 0.06 + d * 0.015)]); }
+  if (d >= 4) w.push(["spitter", Math.min(0.22, 0.06 + d * 0.015)]);
+  let t = Math.random() * w.reduce((a, b) => a + b[1], 0);
+  for (const [k, v] of w) { if ((t -= v) <= 0) return k; }
+  return "normal";
+}
+function spawnZombie(night, type, at) {
+  let x, y;
+  if (at) { x = at.x; y = at.y; }
+  else if (night) {
+    for (let i = 0; i < 20; i++) {
+      const side = Math.random() * 4 | 0, t = rand(60, WORLD - 60);
+      x = side === 0 ? 40 : side === 1 ? WORLD - 40 : t; y = side === 2 ? 40 : side === 3 ? WORLD - 40 : t;
+      if (!blocked(x, y, 24)) break;
+    }
+  } else { const q = randomFree(16, 750); x = q.x; y = q.y; }
+  type = type || pickType();
+  const s = zombieStats(type);
+  const z = { x, y, type, night, hp: s.hp, max: s.hp, speed: s.speed * rand(0.9, 1.1), r: s.r, dmg: s.dmg, col: s.col, shirt: s.shirt, loot: s.loot,
+    atk: 0, walk: rand(0, 6), wx: x, wy: y, wt: 0, face: 0, flash: 0, side: Math.random() < 0.5 ? 1 : -1, detour: 0, dang: 0, stT: 0, lx: x, ly: y, spit: rand(1, 2.5) };
+  G.zombies.push(z);
+  return z;
+}
+function spawnHorde() {
+  const q = randomFree(20, 800), n = 3 + (Math.random() * 3 | 0);
+  for (let i = 0; i < n; i++) {
+    const p = { x: q.x + rand(-50, 50), y: q.y + rand(-50, 50) };
+    if (!blocked(p.x, p.y, 16)) spawnZombie(false, null, p);
+  }
+}
+
+// ================== GÖREVLER ==================
+const MISSIONS = [
+  { t: "Bir hayatta kalanı şehre getir",        ok: () => G.rescued >= 1,  r: () => { G.para += 30; return "+30 para"; } },
+  { t: "Bir Ev inşa et",                         ok: () => cnt("ev") >= 1,  r: () => { G.mal += 25; return "+25 malzeme"; } },
+  { t: "15 zombi yok et",                        ok: () => G.kills >= 15,   r: () => { G.para += 50; return "+50 para"; } },
+  { t: "Kapısı sarı yanan bir binayı yağmala",   ok: () => G.looted >= 1,   r: () => { G.nades += 2; return "+2 bomba"; } },
+  { t: "İlk geceyi atlat",                       ok: () => G.day >= 2,      r: () => { G.para += 60; return "+60 para"; } },
+  { t: "Atölye inşa et",                         ok: () => cnt("atolye") >= 1, r: () => { G.para += 80; return "+80 para"; } },
+  { t: "Nüfusu 8'e çıkar",                       ok: () => G.pop >= 8,      r: () => { G.para += 100; return "+100 para"; } },
+  { t: "Bir kuleyi 2. seviyeye yükselt",         ok: () => G.plots.some(b => b && b.type === "kule" && b.lv >= 2), r: () => { G.mal += 60; return "+60 malzeme"; } },
+  { t: "100 zombi yok et",                       ok: () => G.kills >= 100,  r: () => { G.para += 200; return "+200 para"; } },
+  { t: "5. gecenin Dev Zombisini yen",           ok: () => G.day >= 6,      r: () => { G.para += 300; G.nades += 3; return "+300 para, +3 bomba"; } }
+];
+const cnt = t => G.plots.filter(b => b && b.type === t).length;
+function missionText() {
+  if (G.mi < MISSIONS.length) return MISSIONS[G.mi].t;
+  return "Gün " + (G.mi - MISSIONS.length + 8) + "'e ulaş";
+}
+function checkMission() {
+  let ok, rew;
+  if (G.mi < MISSIONS.length) { ok = MISSIONS[G.mi].ok(); if (ok) rew = MISSIONS[G.mi].r(); }
+  else { const target = G.mi - MISSIONS.length + 8; ok = G.day >= target; if (ok) { const v = 100 + target * 20; G.para += v; rew = "+" + v + " para"; } }
+  if (ok) { toast("Görev tamamlandı: " + missionText() + " (" + rew + ")", true); G.mi++; beep(660, 0.12, "triangle", 0.05); setTimeout(() => beep(990, 0.25, "triangle", 0.05), 120); }
+}
+
+// ================== MESAJLAR VE EFEKTLER ==================
+function toast(text, gold) {
+  const d = document.createElement("div"); d.textContent = text; if (gold) d.className = "gold"; $("toast").appendChild(d);
+  setTimeout(() => d.remove(), 3500);
+  while ($("toast").children.length > 4) $("toast").firstChild.remove();
+}
+function floatText(x, y, text, col) { G.texts.push({ x, y, text, col, t: 0 }); }
+function burst(x, y, col, n, sp = 180) {
+  for (let i = 0; i < n; i++) { const a = rand(0, 6.28), s = rand(40, sp); G.fx.push({ x, y, vx: Math.cos(a) * s, vy: Math.sin(a) * s, t: 0, life: rand(0.3, 0.7), col, r: rand(2, 4) }); }
+}
+function decal(x, y, r, col) { G.decals.push({ x, y, r, col, t: 0 }); if (G.decals.length > 160) G.decals.shift(); }
+
+function explode(x, y, radius, dmg, byZombie) {
+  G.booms.push({ x, y, r: radius, t: 0 });
+  burst(x, y, "#ff9f43", 26, 320); burst(x, y, "#ffd23f", 14, 220); burst(x, y, "#555", 10, 160);
+  decal(x, y, radius * 0.45, "rgba(20,20,20,.55)");
+  G.shake = Math.max(G.shake, 12); noise(0.6, 0.18); beep(70, 0.5, "sawtooth", 0.06, -30);
+  for (const z of G.zombies) {
+    if (z.dead) continue;
+    const d = Math.hypot(z.x - x, z.y - y);
+    if (d < radius + z.r) {
+      z.hp -= dmg * (1 - Math.min(1, d / radius) * 0.5); z.flash = 0.1;
+      const k = z.type === "boss" ? 4 : 30; z.x += (z.x - x) / (d || 1) * k; z.y += (z.y - y) / (d || 1) * k;
+      if (z.hp <= 0) killZombie(z);
+    }
+  }
+  if (byZombie && G.deadT <= 0) {
+    const d = Math.hypot(G.p.x - x, G.p.y - y);
+    if (d < radius) hurtPlayer(28 * (1 - d / radius * 0.5));
+    if (inBase(x, y, 40) && G.wall > 0 && !inBase(x, y, -1)) G.wall = Math.max(0, G.wall - 60);
+  }
+}
+
+function hurtPlayer(dmg) {
+  const p = G.p; p.hp -= dmg * (1 - ARMORS[G.armor].armor); p.hurt = 0.25; G.shake = Math.max(G.shake, 6); beep(90, 0.15, "sawtooth", 0.05);
+  if (p.hp <= 0) die();
+}
+
+// ================== GÜNCELLEME ==================
+function update(dt) {
+  const p = G.p, A = ARMORS[G.armor], W = WEAPONS[G.weapon];
+
+  // --- gece / gündüz ---
+  G.phaseT += dt;
+  if (G.phase === "day") {
+    if (!G.warned && G.phaseT > DAY_LEN - 12) { G.warned = true; toast("Gece yaklaşıyor! Şehrine dön ve savunmaya hazırlan."); beep(330, 0.4, "triangle", 0.05); }
+    if (G.phaseT >= DAY_LEN) {
+      G.phase = "night"; G.phaseT = 0; G.waveLeft = 8 + G.day * 6; G.waveT = 0; G.nightKills = 0;
+      toast(`Gece ${G.day} başladı! Zombiler şehre saldırıyor.`); beep(160, 0.8, "sawtooth", 0.05, -60);
+      if (G.day % 5 === 0) {
+        const b = spawnZombie(true, "boss"); G.boss = b;
+        toast("DEV ZOMBİ geliyor! Kulelerini hazırla!", true); noise(1.2, 0.12);
+      }
+    }
+  } else if (G.phaseT >= nightLen(G.day)) {
+    const bonus = 20 * G.day;
+    G.phase = "day"; G.phaseT = 0; G.warned = false; G.day++; G.para += bonus;
+    G.zombies.forEach(z => z.night = false);
+    refillWorld();
+    toast(`Sabah oldu! Gün ${G.day}. Gece ${G.nightKills} zombi yok edildi. Ödül: +${bonus} para`, true);
+    beep(520, 0.25, "triangle", 0.05); setTimeout(() => beep(780, 0.3, "triangle", 0.05), 180);
+  }
+  if (G.phase === "night") {
+    G.waveT -= dt;
+    if (G.waveLeft > 0 && G.waveT <= 0) { spawnZombie(true); G.waveLeft--; G.waveT = (nightLen(G.day) * 0.7) / (8 + G.day * 6); }
+  } else {
+    const want = Math.min(55, 12 + G.day * 3);
+    if (G.zombies.length < want && Math.random() < dt * 1.5) { if (Math.random() < 0.25) spawnHorde(); else spawnZombie(false); }
+  }
+  if (G.boss && G.boss.dead) G.boss = null;
+
+  // --- gelir, sur onarımı, doktor ---
+  const roleCount = r => G.residents.filter(x => x.role === r).length;
+  G.incomeT += dt;
+  if (G.incomeT >= 4) {
+    G.incomeT = 0;
+    const inc = G.pop + cnt("ciftlik") * 4 + roleCount("ciftci") * 2;
+    if (inc > 0) { G.para += inc; floatText(BASE.cx, BASE.y + 22, "+" + inc + " para", "#ffd166"); }
+  }
+  const eng = roleCount("muhendis");
+  if (G.wall < G.wallMax && G.wall > 0 || (G.wall <= 0 && eng > 0 && G.phase === "day"))
+    G.wall = Math.min(G.wallMax, G.wall + ((G.phase === "day" ? G.pop * 0.4 : 0) + eng * (G.phase === "day" ? 2 : 0.6)) * dt);
+  const docs = roleCount("doktor");
+  if (docs && inBase(p.x, p.y) && G.deadT <= 0 && p.hp < A.hp) p.hp = Math.min(A.hp, p.hp + Math.min(15, docs * 4) * dt);
+  G.capWarnT -= dt;
+
+  // --- oyuncu ---
+  if (G.deadT > 0) {
+    G.deadT -= dt; if (G.deadT <= 0) respawn();
+  } else {
+    let mx = 0, my = 0;
+    if (keys.KeyW || keys.ArrowUp) my -= 1;
+    if (keys.KeyS || keys.ArrowDown) my += 1;
+    if (keys.KeyA || keys.ArrowLeft) mx -= 1;
+    if (keys.KeyD || keys.ArrowRight) mx += 1;
+    if (joy.on) { mx += joy.dx; my += joy.dy; }
+    const ml = Math.hypot(mx, my);
+    p.moving = ml > 0.1;
+    const wantRun = (keys.ShiftLeft || keys.ShiftRight || touchRun) && p.moving;
+    const running = wantRun && p.st > 1;
+    if (running) { p.st = Math.max(0, p.st - 32 * dt); p.stT = 0.6; }
+    else { p.stT -= dt; if (p.stT <= 0) p.st = Math.min(100, p.st + 20 * dt); }
+    if (p.moving) {
+      const sp = 205 * A.speed * (running ? 1.55 : 1);
+      p.x += mx / Math.max(1, ml) * sp * dt; p.y += my / Math.max(1, ml) * sp * dt;
+      p.walk += dt * (running ? 17 : 12);
+      p.face = Math.atan2(my, mx);
+      if (running && Math.random() < dt * 14) G.fx.push({ x: p.x + rand(-6, 6), y: p.y + 13, vx: rand(-20, 20), vy: rand(-30, -10), t: 0, life: 0.4, col: "rgba(200,190,170,.7)", r: 3 });
+    }
+    collide(p, 13);
+    p.hurt = Math.max(0, p.hurt - dt); p.flash = Math.max(0, p.flash - dt);
+
+    // şarjör
+    if (p.rel > 0) { p.rel -= dt; if (p.rel <= 0) { p.ammo = W.mag; beep(900, 0.06, "square", 0.03); } }
+    if (keys.KeyR && p.rel <= 0 && p.ammo < W.mag) startReload();
+
+    // otomatik ateş (görüş alanı)
+    p.cool -= dt;
+    const cands = [];
+    for (const z of G.zombies) { const d = dist2(z, p); if (d < W.range * W.range) cands.push([d, z]); }
+    cands.sort((a, b) => a[0] - b[0]);
+    let target = null;
+    for (let i = 0; i < Math.min(6, cands.length); i++) { const z = cands[i][1]; if (los(p.x, p.y - 6, z.x, z.y - 8)) { target = z; break; } }
+    if (target) p.face = Math.atan2(target.y - p.y, target.x - p.x);
+    if (target && p.cool <= 0 && p.rel <= 0 && p.ammo > 0) {
+      p.cool = 1 / W.rate; p.ammo--; p.flash = 0.06;
+      const dmg = W.dmg * (1 + G.dmgLv * 0.2);
+      for (let k = 0; k < W.pellets; k++) {
+        const a = p.face + (W.pellets > 1 ? (k / (W.pellets - 1) - 0.5) * W.spread : (Math.random() - 0.5) * W.spread);
+        G.bullets.push({ x: p.x + Math.cos(a) * 20, y: p.y - 6 + Math.sin(a) * 20, vx: Math.cos(a) * W.speed, vy: Math.sin(a) * W.speed,
+          dmg, life: W.range / W.speed + 0.05, pierce: W.pierce, col: W.color, hit: [] });
+      }
+      G.fx.push({ x: p.x + Math.cos(p.face) * 30, y: p.y - 6 + Math.sin(p.face) * 30, vx: rand(-30, 30) - Math.sin(p.face) * 60, vy: rand(-60, -20), t: 0, life: 0.5, col: "#d4a017", r: 1.8 });
+      const now = performance.now();
+      if (now - lastShot > 70) { lastShot = now; G.weapon === 3 ? beep(1200, 0.08, "sine", 0.03, -600) : G.weapon === 1 ? noise(0.12, 0.08) : beep(300, 0.06, "square", 0.025, -120); }
+      if (p.ammo <= 0) startReload();
+    }
+    if (keys.KeyG) { keys.KeyG = false; throwNade(); }
+
+    // yağma
+    let near = null;
+    for (const r of RUINS) if (r.door && G.day - r.lootDay >= 2 && Math.abs(r.dx - p.x) < 30 && Math.abs(r.dy - p.y) < 30) { near = r; break; }
+    if (near) {
+      if (G.lootR !== near) { G.lootR = near; G.lootT = 0; }
+      G.lootT += dt;
+      if (G.lootT >= 1.6) lootRuin(near);
+    } else { G.lootR = null; G.lootT = 0; }
+  }
+
+  // --- kurtarılanlar ---
+  let leader = p;
+  for (const s of G.survivors) {
+    if (!s.follow) continue;
+    const d = Math.hypot(leader.x - s.x, leader.y - s.y);
+    if (d > 300) { s.x = leader.x + rand(-20, 20); s.y = leader.y + rand(-20, 20); }
+    else if (d > 34) { const sp = Math.min(270, d * 4); s.x += (leader.x - s.x) / d * sp * dt; s.y += (leader.y - s.y) / d * sp * dt; s.walk += dt * 12; }
+    collide(s, 10);
+    s.hitT = Math.max(0, s.hitT - dt);
+    leader = s;
+  }
+  for (const s of G.survivors) {
+    if (!s.follow && G.deadT <= 0 && dist2(s, p) < 46 * 46) {
+      s.follow = true; toast(ROLES[s.role].name + " seni takip ediyor. Onu şehre götür!"); beep(660, 0.12, "triangle", 0.05); beep(880, 0.15, "triangle", 0.04);
+    }
+    if (s.follow && inBase(s.x, s.y, -10)) {
+      if (G.pop < G.cap) {
+        s.done = true; G.pop++; G.rescued++;
+        G.residents.push({ x: s.x, y: s.y, tx: s.x, ty: s.y, t: 0, walk: 0, role: s.role, cool: 0, face: 0 });
+        floatText(s.x, s.y - 34, "+1 " + ROLES[s.role].name, "#9be15d"); beep(990, 0.15, "triangle", 0.05);
+      } else if (G.capWarnT <= 0) { G.capWarnT = 5; toast("Şehir dolu! Yeni insanlar için Ev inşa et (B)."); }
+    }
+  }
+  G.survivors = G.survivors.filter(s => !s.done && s.hp > 0);
+
+  // --- şehir sakinleri ---
+  for (const r of G.residents) {
+    r.t -= dt; r.cool -= dt;
+    if (r.t <= 0) {
+      r.t = rand(2, 5);
+      if (r.role === "asker") { const e = pick([[BASE.x + 26, rand(BASE.y + 30, BASE.y + BASE.h - 30)], [BASE.x + BASE.w - 26, rand(BASE.y + 30, BASE.y + BASE.h - 30)], [rand(BASE.x + 30, BASE.x + BASE.w - 30), BASE.y + 26], [rand(BASE.x + 30, BASE.x + BASE.w - 30), BASE.y + BASE.h - 26]]); r.tx = e[0]; r.ty = e[1]; }
+      else { r.tx = rand(BASE.x + 30, BASE.x + BASE.w - 30); r.ty = rand(BASE.y + 30, BASE.y + BASE.h - 30); }
+    }
+    const d = Math.hypot(r.tx - r.x, r.ty - r.y);
+    if (d > 4) { r.x += (r.tx - r.x) / d * 42 * dt; r.y += (r.ty - r.y) / d * 42 * dt; r.walk += dt * 8; r.face = Math.atan2(r.ty - r.y, r.tx - r.x); }
+    collide(r, 9);
+    if (r.role === "asker" && r.cool <= 0) {
+      let t = null, bd = 270 * 270;
+      for (const z of G.zombies) { const dd = dist2(z, r); if (dd < bd && los(r.x, r.y, z.x, z.y)) { bd = dd; t = z; } }
+      if (t) {
+        r.cool = 1.1; r.face = Math.atan2(t.y - r.y, t.x - r.x);
+        G.bullets.push({ x: r.x, y: r.y - 6, vx: Math.cos(r.face) * 900, vy: Math.sin(r.face) * 900, dmg: 7 + G.day * 0.8, life: 0.34, pierce: 0, col: "#ffe066", hit: [] });
+      } else r.cool = 0.3;
+    }
+  }
+
+  // --- zombiler ---
+  const wallUp = G.wall > 0;
+  for (const z of G.zombies) {
+    if (z.dead) continue;
+    z.atk = Math.max(0, z.atk - dt); z.flash = Math.max(0, z.flash - dt);
+    let tx = null, ty = null, sp = z.speed, wander = false;
+    const dp = G.deadT > 0 ? 1e9 : Math.hypot(p.x - z.x, p.y - z.y);
+    const sees = dp < (z.night ? 280 : 360);
+    if (sees) { tx = p.x; ty = p.y; }
+    if (tx === null) { let bd = 300 * 300; for (const s of G.survivors) if (s.follow) { const d = dist2(s, z); if (d < bd) { bd = d; tx = s.x; ty = s.y; } } }
+    if (tx === null && inBase(z.x, z.y)) { let bd = 1e12; for (const r of G.residents) { const d = dist2(r, z); if (d < bd) { bd = d; tx = r.x; ty = r.y; } } }
+    if (tx === null && (z.night || z.type === "boss")) { tx = BASE.cx; ty = BASE.cy; }
+    if (tx === null) {
+      wander = true; z.wt -= dt;
+      if (z.wt <= 0) { z.wt = rand(2, 5); z.wx = clamp(z.x + rand(-300, 300), 40, WORLD - 40); z.wy = clamp(z.y + rand(-300, 300), 40, WORLD - 40); }
+      tx = z.wx; ty = z.wy; sp *= 0.35;
+    }
+    // tükürücü: mesafeyi korur ve asit tükürür
+    if (z.type === "spitter" && sees && dp < 250) {
+      z.spit -= dt; z.face = Math.atan2(p.y - z.y, p.x - z.x);
+      if (dp < 170) { tx = z.x - (p.x - z.x); ty = z.y - (p.y - z.y); sp *= 0.6; } else { tx = z.x; ty = z.y; }
+      if (z.spit <= 0 && los(z.x, z.y, p.x, p.y)) {
+        z.spit = 2.4; const a = Math.atan2(p.y - z.y, p.x - z.x);
+        G.acid.push({ x: z.x, y: z.y - 10, vx: Math.cos(a) * 330, vy: Math.sin(a) * 330, life: 1.2 }); beep(240, 0.15, "sine", 0.03, 200);
+      }
+    }
+    // şişko: yakına gelince patlar
+    if (z.type === "bomber" && G.deadT <= 0 && dp < 42) { killZombie(z, true); continue; }
+
+    const d = Math.hypot(tx - z.x, ty - z.y);
+    if (d > 2) {
+      let ang = Math.atan2(ty - z.y, tx - z.x);
+      if (z.detour > 0) { z.detour -= dt; ang = z.dang; }
+      else {
+        const look = z.r + 16;
+        if (blocked(z.x + Math.cos(ang) * look, z.y + Math.sin(ang) * look, z.r * 0.7)) {
+          for (const off of [0.5, -0.5, 1, -1, 1.5, -1.5, 2.2, -2.2]) {
+            const a = ang + off * z.side;
+            if (!blocked(z.x + Math.cos(a) * look, z.y + Math.sin(a) * look, z.r * 0.7)) { ang = a; break; }
+          }
+        }
+      }
+      let nx = z.x + Math.cos(ang) * sp * dt, ny = z.y + Math.sin(ang) * sp * dt;
+      if (z.type !== "spitter" || !sees) z.face = ang;
+      let wallHit = false;
+      if (wallUp && !inBase(z.x, z.y, z.r) && inBase(nx, ny, z.r)) {
+        const okX = !inBase(nx, z.y, z.r), okY = !inBase(z.x, ny, z.r);
+        if (okX) ny = z.y; else if (okY) nx = z.x; else { nx = z.x; ny = z.y; }
+        wallHit = true;
+        if (z.atk <= 0 && (z.night || sees || z.type === "boss")) {
+          if (z.type === "bomber") { killZombie(z, true); continue; }
+          z.atk = 1; G.wall = Math.max(0, G.wall - z.dmg * (z.type === "boss" ? 2 : 1));
+          burst(z.x + Math.cos(z.face) * z.r, z.y + Math.sin(z.face) * z.r, "#c8a26a", 3);
+          if (G.wall <= 0) { toast("Sur yıkıldı! Zombiler şehre giriyor. Suru onar (B)!"); beep(110, 0.8, "sawtooth", 0.06, -50); }
+        }
+      }
+      z.x = nx; z.y = ny;
+      collide(z, z.r * 0.85);
+      z.walk += dt * (sp / 18);
+      // takılma kontrolü
+      z.stT += dt;
+      if (z.stT > 0.6) {
+        const moved = Math.hypot(z.x - z.lx, z.y - z.ly);
+        if (!wander && !wallHit && moved < sp * 0.6 * 0.2 && d > z.r + 30) { z.detour = rand(0.6, 1.1); z.dang = ang + z.side * rand(1.2, 2); z.side *= -1; }
+        z.stT = 0; z.lx = z.x; z.ly = z.y;
+      }
+    }
+    // yakın saldırı
+    if (G.deadT <= 0 && z.dmg > 0 && dp < z.r + 16 && z.atk <= 0) { z.atk = 0.8; hurtPlayer(z.dmg); }
+    for (const s of G.survivors) if (s.follow && s.hitT <= 0 && dist2(s, z) < (z.r + 12) ** 2) {
+      s.hp--; s.hitT = 0.8; burst(s.x, s.y, "#ff6b6b", 5);
+      if (s.hp <= 0) { toast("Zombiler kurtardığın bir insanı yakaladı!"); decal(s.x, s.y, 10, "rgba(120,10,10,.5)"); }
+    }
+    if (inBase(z.x, z.y)) for (const r of G.residents) if (!r.dead && dist2(r, z) < (z.r + 10) ** 2) {
+      r.dead = true; G.pop--; burst(r.x, r.y, "#ff6b6b", 8); decal(r.x, r.y, 10, "rgba(120,10,10,.5)"); toast("Zombiler şehirden birini yakaladı!");
+    }
+  }
+  G.residents = G.residents.filter(r => !r.dead);
+  // zombiler birbirini iter
+  const zs = G.zombies;
+  for (let i = 0; i < zs.length; i++) for (let j = i + 1; j < zs.length; j++) {
+    const a = zs[i], b = zs[j], dx = b.x - a.x, dy = b.y - a.y, m = a.r + b.r;
+    if (Math.abs(dx) > m || Math.abs(dy) > m) continue;
+    const d = Math.hypot(dx, dy) || 0.01;
+    if (d < m) { const wa = b.r / m, wb = a.r / m, push = m - d; a.x -= dx / d * push * wa; a.y -= dy / d * push * wa; b.x += dx / d * push * wb; b.y += dy / d * push * wb; }
+  }
+
+  // --- kuleler ---
+  G.plots.forEach((b, i) => {
+    if (!b || b.type !== "kule") return;
+    b.cool -= dt; if (b.cool > 0) return;
+    const c = { x: PLOTS[i].x, y: PLOTS[i].y - 30 }, range = 300 + 45 * (b.lv - 1);
+    let t = null, bd = range * range;
+    for (const z of G.zombies) { const d = dist2(z, c); if (d < bd && los(c.x, c.y, z.x, z.y)) { bd = d; t = z; } }
+    if (!t) { b.cool = 0.2; return; }
+    b.cool = 0.6 / (1 + 0.35 * (b.lv - 1)); b.ang = Math.atan2(t.y - c.y, t.x - c.x); b.flash = 0.06;
+    G.bullets.push({ x: c.x + Math.cos(b.ang) * 26, y: c.y + Math.sin(b.ang) * 26, vx: Math.cos(b.ang) * 950, vy: Math.sin(b.ang) * 950,
+      dmg: (14 + G.day * 1.5) * (1 + 0.6 * (b.lv - 1)), life: range / 950 + 0.05, pierce: b.lv >= 3 ? 1 : 0, col: "#ff8c42", hit: [] });
+    beep(220, 0.05, "square", 0.015);
+  });
+  G.plots.forEach(b => { if (b && b.flash) b.flash = Math.max(0, b.flash - dt); });
+
+  // --- mermiler ---
+  for (const bl of G.bullets) {
+    bl.x += bl.vx * dt; bl.y += bl.vy * dt; bl.life -= dt;
+    if (wallAt(bl.x, bl.y)) { bl.life = 0; burst(bl.x, bl.y, "#d8d0b8", 3, 90); continue; }
+    for (const z of G.zombies) {
+      if (z.dead || bl.hit.includes(z)) continue;
+      if (dist2(bl, z) < (z.r + 5) ** 2) {
+        z.hp -= bl.dmg; z.flash = 0.08; bl.hit.push(z);
+        const kb = z.type === "tank" || z.type === "boss" ? 1.5 : 7, l = Math.hypot(bl.vx, bl.vy);
+        z.x += bl.vx / l * kb; z.y += bl.vy / l * kb;
+        burst(bl.x, bl.y, "#7fc35a", 3);
+        if (z.hp <= 0) killZombie(z);
+        if (bl.pierce-- <= 0) { bl.life = 0; break; }
+      }
+    }
+  }
+  G.bullets = G.bullets.filter(b => b.life > 0);
+  // asit
+  for (const a of G.acid) {
+    a.x += a.vx * dt; a.y += a.vy * dt; a.life -= dt;
+    if (wallAt(a.x, a.y)) { a.life = 0; burst(a.x, a.y, "#b6e34c", 6, 90); continue; }
+    if (G.deadT <= 0 && dist2(a, { x: p.x, y: p.y - 6 }) < 18 * 18) { a.life = 0; hurtPlayer(12); burst(a.x, a.y, "#b6e34c", 8); decal(a.x, a.y, 9, "rgba(160,210,60,.35)"); }
+  }
+  G.acid = G.acid.filter(a => a.life > 0);
+  // el bombaları
+  for (const n of G.nadesF) {
+    n.t += dt; const k = Math.min(1, n.t / n.T);
+    n.x = n.sx + (n.tx - n.sx) * k; n.y = n.sy + (n.ty - n.sy) * k; n.h = Math.sin(k * Math.PI) * 70;
+    if (k >= 1) { n.done = true; explode(n.x, n.y, 115, 130 + G.day * 6, false); }
+  }
+  G.nadesF = G.nadesF.filter(n => !n.done);
+  G.zombies = G.zombies.filter(z => !z.dead);
+
+  // --- ganimet ve sandıklar ---
+  if (G.deadT <= 0) {
+    for (const d of G.drops) {
+      const dd = Math.hypot(p.x - d.x, p.y - d.y);
+      if (dd < 140) { d.x += (p.x - d.x) / dd * 420 * dt; d.y += (p.y - d.y) / dd * 420 * dt; }
+      if (dd < 24) {
+        d.got = true;
+        if (d.kind === "para") { G.para += d.v; beep(1400, 0.05, "sine", 0.03); floatText(p.x, p.y - 40, "+" + d.v + " para", "#ffd166"); }
+        else if (d.kind === "mal") { G.mal += d.v; beep(500, 0.06, "triangle", 0.04); floatText(p.x, p.y - 40, "+" + d.v + " malzeme", "#d9a066"); }
+        else if (d.kind === "can") { const h = Math.min(A.hp - p.hp, 40); p.hp += Math.max(0, h); beep(700, 0.2, "sine", 0.05, 300); floatText(p.x, p.y - 40, "+40 can", "#ff6b81"); }
+        else if (d.kind === "bomba") { G.nades++; beep(600, 0.1, "square", 0.04); floatText(p.x, p.y - 40, "+1 bomba", "#ffb347"); }
+      }
+    }
+    G.drops = G.drops.filter(d => !d.got);
+    for (const c of G.crates) if (dist2(c, p) < 36 * 36) {
+      c.got = true; const v = 8 + (Math.random() * 9 | 0); G.mal += v;
+      floatText(c.x, c.y - 20, "+" + v + " malzeme", "#d9a066"); burst(c.x, c.y, "#a0703c", 10); beep(420, 0.1, "triangle", 0.05);
+      if (Math.random() < 0.15) G.drops.push({ x: c.x, y: c.y + 10, kind: "can", v: 40 });
+    }
+    G.crates = G.crates.filter(c => !c.got);
+  }
+
+  // --- efektler ---
+  for (const f of G.fx) { f.t += dt; f.x += f.vx * dt; f.y += f.vy * dt; f.vx *= 0.9; f.vy *= 0.9; }
+  G.fx = G.fx.filter(f => f.t < f.life);
+  for (const t of G.texts) t.t += dt;
+  G.texts = G.texts.filter(t => t.t < 1.2);
+  for (const d of G.decals) d.t += dt;
+  G.decals = G.decals.filter(d => d.t < 90);
+  for (const b of G.booms) b.t += dt;
+  G.booms = G.booms.filter(b => b.t < 0.45);
+  G.shake = Math.max(0, G.shake - dt * 30);
+}
+
+function startReload() {
+  const p = G.p, W = WEAPONS[G.weapon];
+  if (p.rel > 0 || p.ammo >= W.mag) return;
+  p.rel = W.reload; beep(400, 0.08, "square", 0.025);
+}
+function throwNade() {
+  if (!running || paused || G.deadT > 0) return;
+  if (G.nades <= 0) { toast("El bomban kalmadı. Mağazadan alabilirsin."); return; }
+  const p = G.p; let tx, ty, best = 380 * 380;
+  for (const z of G.zombies) { const d = dist2(z, p); if (d < best) { best = d; tx = z.x; ty = z.y; } }
+  if (tx === undefined) { tx = p.x + Math.cos(p.face) * 220; ty = p.y + Math.sin(p.face) * 220; }
+  G.nades--; G.nadesF.push({ sx: p.x, sy: p.y - 10, tx, ty, x: p.x, y: p.y, t: 0, T: 0.6, h: 0 });
+  beep(300, 0.1, "triangle", 0.03, 200);
+}
+function lootRuin(r) {
+  r.lootDay = G.day; G.lootR = null; G.lootT = 0; G.looted++;
+  const mal = 12 + (Math.random() * 16 | 0), para = 6 + (Math.random() * 18 | 0);
+  G.mal += mal; G.para += para;
+  let extra = "";
+  if (Math.random() < 0.35) { G.drops.push({ x: r.dx, y: r.dy + 4, kind: "can", v: 40 }); extra = ", can paketi"; }
+  if (Math.random() < 0.3) { G.nades++; extra += ", 1 bomba"; }
+  toast(`Bina yağmalandı: +${mal} malzeme, +${para} para${extra}`);
+  burst(r.dx, r.dy - 10, "#ffd166", 14); beep(500, 0.1, "triangle", 0.05); beep(750, 0.18, "triangle", 0.05);
+  if (Math.random() < 0.4) { // içeriden zombi çıkabilir
+    const z = spawnZombie(false, "normal", { x: r.dx + rand(-20, 20), y: r.dy + 30 }); z.night = false;
+    toast("Binadan bir zombi çıktı!");
+  }
+}
+
+function killZombie(z, selfBlow) {
+  if (z.dead) return;
+  z.dead = true; z.hp = 0; G.kills++; if (G.phase === "night") G.nightKills++;
+  burst(z.x, z.y, "#5aa83a", 12);
+  decal(z.x + rand(-4, 4), z.y + 6, z.r * rand(0.7, 1), "rgba(70,110,40,.45)");
+  if (!selfBlow || z.type !== "bomber") {
+    G.drops.push({ x: z.x + rand(-8, 8), y: z.y + rand(-8, 8), kind: "para", v: z.loot + Math.floor(G.day / 2) });
+    if (Math.random() < 0.25) G.drops.push({ x: z.x + rand(-10, 10), y: z.y + rand(-10, 10), kind: "mal", v: 3 + (Math.random() * 4 | 0) });
+    if (Math.random() < 0.04) G.drops.push({ x: z.x + rand(-10, 10), y: z.y + rand(-10, 10), kind: "can", v: 40 });
+  }
+  if (z.type === "bomber") explode(z.x, z.y, 95, 70, true);
+  if (z.type === "boss") {
+    G.mal += 60; toast("DEV ZOMBİ yenildi! +60 malzeme ve büyük ödül!", true);
+    for (let i = 0; i < 8; i++) G.drops.push({ x: z.x + rand(-40, 40), y: z.y + rand(-40, 40), kind: "para", v: 20 });
+    G.drops.push({ x: z.x, y: z.y, kind: "bomba", v: 1 }); G.drops.push({ x: z.x + 20, y: z.y, kind: "bomba", v: 1 });
+    explode(z.x, z.y, 60, 0, false);
+  }
+  beep(200, 0.1, "triangle", 0.03, -100);
+}
+function die() {
+  G.deadT = 2.2; G.p.hp = 0;
+  const lost = Math.floor(G.para * 0.25); G.para -= lost;
+  G.survivors.forEach(s => { s.follow = false; });
+  toast(`Yaralandın! Arkadaşların seni şehre taşıyor. ${lost} para kaybettin.`);
+  beep(200, 0.6, "sawtooth", 0.06, -150);
+}
+function respawn() {
+  const p = G.p, W = WEAPONS[G.weapon];
+  p.x = BASE.cx; p.y = BASE.cy; p.hp = ARMORS[G.armor].hp; p.hurt = 0; p.st = 100; p.ammo = W.mag; p.rel = 0;
+}
+
+// ================== ÇİZİM ==================
+function drawChar(x, y, o) {
+  const c = ctx, s = o.scale || 1;
+  c.save(); c.translate(x, y); c.scale(s, s);
+  c.fillStyle = "rgba(0,0,0,.28)"; c.beginPath(); c.ellipse(0, 14, o.fat ? 15 : 11, 4.5, 0, 0, 6.29); c.fill();
+  const sw = o.moving ? Math.sin(o.walk) * 4 : 0;
+  c.fillStyle = o.pants;
+  rr(c, -7, 4 + Math.max(0, sw) * 0.3, 5, 10 - Math.max(0, sw) * 0.4, 2); c.fill();
+  rr(c, 2, 4 + Math.max(0, -sw) * 0.3, 5, 10 - Math.max(0, -sw) * 0.4, 2); c.fill();
+  c.fillStyle = o.flash ? "#fff" : o.shirt;
+  if (o.fat) { c.beginPath(); c.ellipse(0, -3, 14, 12, 0, 0, 6.29); c.fill(); c.fillStyle = "rgba(255,150,60,.5)"; c.beginPath(); c.arc(-4, -2, 3, 0, 6.29); c.arc(5, 2, 2.5, 0, 6.29); c.fill(); }
+  else { rr(c, -9, -10, 18, 17, 5); c.fill(); }
+  if (o.vest) { c.fillStyle = "#ffd23f"; c.fillRect(-9, -4, 18, 3); }
+  if (o.cross) { c.fillStyle = "#e53935"; c.fillRect(-2, -8, 4, 10); c.fillRect(-5, -5, 10, 4); }
+  const fx = Math.cos(o.face || 0), fy = Math.sin(o.face || 0);
+  c.strokeStyle = o.flash ? "#fff" : o.skin; c.lineWidth = o.big ? 6 : 4; c.lineCap = "round";
+  if (o.zombie) {
+    c.beginPath(); c.moveTo(-5, -5); c.lineTo(-5 + fx * 14, -5 + fy * 10); c.moveTo(5, -5); c.lineTo(5 + fx * 14, -5 + fy * 10); c.stroke();
+  } else if (o.gun) {
+    c.beginPath(); c.moveTo(0, -3); c.lineTo(fx * 14, -3 + fy * 12); c.stroke();
+    c.strokeStyle = o.gunCol; c.lineWidth = o.gunW;
+    c.beginPath(); c.moveTo(fx * 10, -3 + fy * 9); c.lineTo(fx * (14 + o.gunL), -3 + fy * (12 + o.gunL * 0.8)); c.stroke();
+    if (o.muzzle) { c.fillStyle = "#fff3b0"; c.beginPath(); c.arc(fx * (18 + o.gunL), -3 + fy * (15 + o.gunL * 0.8), 5, 0, 6.29); c.fill(); }
+  } else {
+    const wave = o.wave ? Math.sin(o.walk * 2) * 6 : 0;
+    c.beginPath(); c.moveTo(-8, -6); c.lineTo(-11, 2 - wave); c.moveTo(8, -6); c.lineTo(o.wave ? 14 : 11, o.wave ? -16 + wave : 2); c.stroke();
+  }
+  c.fillStyle = o.flash ? "#fff" : o.skin;
+  c.beginPath(); c.arc(0, -17, 8, 0, 6.29); c.fill();
+  if (o.hair) { c.fillStyle = o.hair; c.beginPath(); c.arc(0, -19, 8, Math.PI * 1.05, Math.PI * 1.95); c.fill(); }
+  if (o.helmet) { c.fillStyle = o.helmet; c.beginPath(); c.arc(0, -18, 9, Math.PI, 0); c.fill(); rr(c, -10, -19, 20, 3, 1); c.fill(); }
+  if (o.straw) { c.fillStyle = o.straw; c.beginPath(); c.ellipse(0, -21, 13, 4, 0, 0, 6.29); c.fill(); c.beginPath(); c.arc(0, -22, 6, Math.PI, 0); c.fill(); }
+  if (o.zombie) {
+    c.fillStyle = "#ff3030"; c.fillRect(-4 + fx * 2, -19, 2.5, 2.5); c.fillRect(2 + fx * 2, -19, 2.5, 2.5);
+    c.fillStyle = "rgba(60,20,20,.6)"; c.fillRect(-3, -13, 6, 2);
+  } else { c.fillStyle = "#222"; c.fillRect(-3 + fx * 2, -18, 2, 2); c.fillRect(2 + fx * 2, -18, 2, 2); }
+  c.restore();
+}
+function roleLook(role) {
+  const R = ROLES[role];
+  return { shirt: R.shirt, pants: "#3b3b4f", skin: "#e8b88a", hair: role === "doktor" ? "#5a3a22" : "#2b1d12",
+    helmet: role === "asker" || role === "muhendis" ? R.hat : null, straw: role === "ciftci" ? R.hat : null, vest: role === "muhendis", cross: role === "doktor" };
+}
+
+function drawBuilding(type, x, y, b) {
+  const c = ctx;
+  c.save(); c.translate(x, y);
+  c.fillStyle = "rgba(0,0,0,.25)"; rr(c, -42, -30, 88, 76, 8); c.fill();
+  if (type === "ev") {
+    c.fillStyle = "#e9d8b8"; rr(c, -36, -10, 72, 48, 4); c.fill();
+    c.fillStyle = "#b5523b"; c.beginPath(); c.moveTo(-44, -8); c.lineTo(0, -44); c.lineTo(44, -8); c.closePath(); c.fill();
+    c.fillStyle = "#7a4a2a"; rr(c, -8, 12, 16, 26, 2); c.fill();
+    c.fillStyle = G.phase === "night" ? "#ffd27a" : "#8fd3ff"; c.fillRect(-28, 2, 14, 12); c.fillRect(14, 2, 14, 12);
+  } else if (type === "ciftlik") {
+    c.fillStyle = "#6b4a2b"; rr(c, -40, -36, 80, 74, 6); c.fill();
+    for (let i = 0; i < 4; i++) { c.fillStyle = "#4d8f2e"; rr(c, -34 + i * 18, -30, 12, 62, 4); c.fill(); c.fillStyle = "#f2c94c"; for (let k = 0; k < 4; k++) { c.beginPath(); c.arc(-28 + i * 18, -22 + k * 15, 3, 0, 6.29); c.fill(); } }
+  } else if (type === "kule") {
+    const lv = b.lv || 1;
+    c.fillStyle = lv >= 3 ? "#5a6170" : "#70757e"; rr(c, -26, -20, 52, 58, 6); c.fill();
+    c.fillStyle = "#565b63"; rr(c, -30, -34, 60, 18, 4); c.fill();
+    c.fillStyle = "#3a3f46"; c.beginPath(); c.arc(0, -30, 13 + lv, 0, 6.29); c.fill();
+    const a = b.ang ?? -Math.PI / 2;
+    c.strokeStyle = "#22262b"; c.lineWidth = 6 + lv; c.lineCap = "round";
+    c.beginPath(); c.moveTo(0, -30); c.lineTo(Math.cos(a) * (26 + lv * 2), -30 + Math.sin(a) * (26 + lv * 2)); c.stroke();
+    if (lv >= 2) { c.beginPath(); c.moveTo(Math.cos(a + 0.3) * 6, -30 + Math.sin(a + 0.3) * 6); c.lineTo(Math.cos(a + 0.12) * 28, -30 + Math.sin(a + 0.12) * 28); c.stroke(); }
+    if (b.flash) { c.fillStyle = "#ffe9a8"; c.beginPath(); c.arc(Math.cos(a) * 34, -30 + Math.sin(a) * 34, 6, 0, 6.29); c.fill(); }
+    for (let i = 0; i < lv; i++) { c.fillStyle = "#ffd23f"; c.beginPath(); c.arc(-12 + i * 12, 28, 4, 0, 6.29); c.fill(); }
+  } else if (type === "atolye") {
+    c.fillStyle = "#4a5568"; rr(c, -40, -22, 80, 60, 4); c.fill();
+    c.fillStyle = "#2d3748"; c.beginPath(); c.moveTo(-44, -20); c.lineTo(-20, -40); c.lineTo(4, -20); c.lineTo(28, -40); c.lineTo(44, -20); c.closePath(); c.fill();
+    c.fillStyle = "#f6ad55"; rr(c, -14, 4, 28, 34, 2); c.fill();
+    c.strokeStyle = "#cbd5e0"; c.lineWidth = 4; c.beginPath(); c.arc(26, 10, 8, 0, 6.29); c.stroke();
+  }
+  c.restore();
+}
+
+function drawRuin(r) {
+  ctx.fillStyle = "rgba(0,0,0,.28)"; ctx.fillRect(r.x + 9, r.y + 9, r.w, r.h);
+  ctx.fillStyle = r.col; ctx.fillRect(r.x, r.y, r.w, r.h);
+  ctx.fillStyle = r.roof; ctx.fillRect(r.x + 6, r.y + 6, r.w - 12, r.h - 12);
+  ctx.fillStyle = "rgba(0,0,0,.35)";
+  for (let wy = r.y + 14; wy < r.y + r.h - 16; wy += 24) for (let wx = r.x + 12; wx < r.x + r.w - 14; wx += 24) ctx.fillRect(wx, wy, 11, 12);
+  ctx.strokeStyle = "rgba(0,0,0,.35)"; ctx.lineWidth = 3; ctx.strokeRect(r.x, r.y, r.w, r.h);
+  if (r.broken) {
+    ctx.fillStyle = "#3f5a2f";
+    ctx.beginPath(); ctx.moveTo(r.x + r.w * (0.4 + r.cut * 0.4), r.y - 1); ctx.lineTo(r.x + r.w + 1, r.y - 1); ctx.lineTo(r.x + r.w + 1, r.y + r.h * 0.35); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = "#6e6a64"; for (let k = 0; k < 5; k++) ctx.fillRect(r.x + r.w * (0.6 + k * 0.08), r.y + r.h * (0.1 + (k % 2) * 0.1), 7, 6);
+  }
+  if (r.door) {
+    const ready = G.day - r.lootDay >= 2;
+    ctx.fillStyle = ready ? "#ffcf4a" : "#3a2a1a"; ctx.fillRect(r.dx - 11, r.y + r.h - 22, 22, 22);
+    ctx.fillStyle = ready ? "#a8741a" : "#20160c"; ctx.fillRect(r.dx - 9, r.y + r.h - 20, 18, 20);
+    if (ready) { ctx.fillStyle = `rgba(255,207,74,${0.25 + Math.sin(performance.now() / 300) * 0.15})`; ctx.beginPath(); ctx.arc(r.dx, r.dy - 4, 22, 0, 6.29); ctx.fill(); }
+  }
+}
+function drawCar(c) {
+  ctx.fillStyle = "rgba(0,0,0,.3)"; ctx.fillRect(c.x + 4, c.y + 4, c.w, c.h);
+  ctx.fillStyle = c.burnt ? "#2e2a28" : c.col; rr(ctx, c.x, c.y, c.w, c.h, 6); ctx.fill();
+  ctx.fillStyle = c.burnt ? "#1a1716" : "rgba(160,210,230,.7)";
+  if (c.horiz) { ctx.fillRect(c.x + 14, c.y + 3, 12, c.h - 6); ctx.fillRect(c.x + 36, c.y + 3, 9, c.h - 6); }
+  else { ctx.fillRect(c.x + 3, c.y + 14, c.w - 6, 12); ctx.fillRect(c.x + 3, c.y + 36, c.w - 6, 9); }
+  if (c.burnt) { ctx.fillStyle = "rgba(120,60,20,.5)"; ctx.beginPath(); ctx.arc(c.x + c.w / 2, c.y + c.h / 2, 7, 0, 6.29); ctx.fill(); }
+}
+
+function render() {
+  const p = G.p;
+  let camX = clamp(p.x - VW / 2, 0, Math.max(0, WORLD - VW)), camY = clamp(p.y - VH / 2, 0, Math.max(0, WORLD - VH));
+  if (G.shake > 0) { camX += rand(-G.shake, G.shake); camY += rand(-G.shake, G.shake); }
+  const vis = (x, y, m = 120) => x > camX - m && x < camX + VW + m && y > camY - m && y < camY + VH + m;
+  ctx.save(); ctx.translate(-camX, -camY);
+
+  // zemin ve yollar
+  ctx.fillStyle = "#3f5a2f"; ctx.fillRect(camX, camY, VW, VH);
+  ctx.fillStyle = "#4a4a4d";
+  for (let k = 0; k <= WORLD; k += CELL) {
+    if (k + 30 > camY && k - 30 < camY + VH) ctx.fillRect(camX, k - 30, VW, 60);
+    if (k + 30 > camX && k - 30 < camX + VW) ctx.fillRect(k - 30, camY, 60, VH);
+  }
+  ctx.fillStyle = "#5c5c60";
+  for (let k = 0; k <= WORLD; k += CELL) {
+    if (k + 36 > camY && k - 36 < camY + VH) { ctx.fillRect(camX, k - 36, VW, 6); ctx.fillRect(camX, k + 30, VW, 6); }
+    if (k + 36 > camX && k - 36 < camX + VW) { ctx.fillRect(k - 36, camY, 6, VH); ctx.fillRect(k + 30, camY, 6, VH); }
+  }
+  ctx.strokeStyle = "rgba(255,220,120,.35)"; ctx.lineWidth = 3; ctx.setLineDash([24, 22]);
+  for (let k = 0; k <= WORLD; k += CELL) { ctx.beginPath(); ctx.moveTo(camX, k); ctx.lineTo(camX + VW, k); ctx.moveTo(k, camY); ctx.lineTo(k, camY + VH); ctx.stroke(); }
+  ctx.setLineDash([]);
+  ctx.strokeStyle = "#1c2416"; ctx.lineWidth = 8; ctx.strokeRect(0, 0, WORLD, WORLD);
+
+  // izler
+  for (const d of G.decals) { if (!vis(d.x, d.y)) continue; ctx.globalAlpha = Math.max(0, 1 - d.t / 90); ctx.fillStyle = d.col; ctx.beginPath(); ctx.ellipse(d.x, d.y, d.r, d.r * 0.7, 0, 0, 6.29); ctx.fill(); }
+  ctx.globalAlpha = 1;
+
+  // şehir zemini ve sur
+  ctx.fillStyle = "#9b927f"; ctx.fillRect(BASE.x, BASE.y, BASE.w, BASE.h);
+  ctx.strokeStyle = "rgba(0,0,0,.08)"; ctx.lineWidth = 1;
+  for (let k = 30; k < BASE.w; k += 30) { ctx.beginPath(); ctx.moveTo(BASE.x + k, BASE.y); ctx.lineTo(BASE.x + k, BASE.y + BASE.h); ctx.moveTo(BASE.x, BASE.y + k); ctx.lineTo(BASE.x + BASE.w, BASE.y + k); ctx.stroke(); }
+  const wr = G.wall / G.wallMax;
+  if (G.wall > 0) {
+    ctx.strokeStyle = wr > 0.5 ? "#7a5a35" : wr > 0.25 ? "#a0613a" : "#b0413a"; ctx.lineWidth = 16;
+    ctx.strokeRect(BASE.x - 8, BASE.y - 8, BASE.w + 16, BASE.h + 16);
+    ctx.strokeStyle = "rgba(255,255,255,.15)"; ctx.lineWidth = 2; ctx.setLineDash([10, 10]);
+    ctx.strokeRect(BASE.x - 8, BASE.y - 8, BASE.w + 16, BASE.h + 16); ctx.setLineDash([]);
+  } else {
+    ctx.strokeStyle = "#5a4a3a"; ctx.lineWidth = 8; ctx.setLineDash([14, 30]);
+    ctx.strokeRect(BASE.x - 8, BASE.y - 8, BASE.w + 16, BASE.h + 16); ctx.setLineDash([]);
+  }
+  for (const [lx, ly] of LAMPS) { ctx.fillStyle = "#333"; ctx.fillRect(lx - 2, ly - 18, 4, 18); ctx.fillStyle = G.phase === "night" ? "#ffe9a8" : "#888"; ctx.beginPath(); ctx.arc(lx, ly - 20, 5, 0, 6.29); ctx.fill(); }
+  const pIn = inBase(p.x, p.y);
+  PLOTS.forEach((pl, i) => {
+    const b = G.plots[i];
+    if (b) drawBuilding(b.type, pl.x, pl.y, b);
+    else if (pIn) { ctx.strokeStyle = "rgba(255,255,255,.35)"; ctx.lineWidth = 2; ctx.setLineDash([6, 6]); ctx.strokeRect(pl.x - 40, pl.y - 34, 80, 68); ctx.setLineDash([]); }
+  });
+
+  // sandıklar ve ganimet
+  for (const c of G.crates) {
+    if (!vis(c.x, c.y)) continue;
+    ctx.fillStyle = "rgba(0,0,0,.3)"; ctx.fillRect(c.x - 11, c.y - 6, 26, 20);
+    ctx.fillStyle = "#a0703c"; ctx.fillRect(c.x - 13, c.y - 13, 26, 24);
+    ctx.strokeStyle = "#6b4523"; ctx.lineWidth = 3; ctx.strokeRect(c.x - 13, c.y - 13, 26, 24);
+    ctx.beginPath(); ctx.moveTo(c.x - 13, c.y - 13); ctx.lineTo(c.x + 13, c.y + 11); ctx.stroke();
+  }
+  for (const d of G.drops) {
+    if (!vis(d.x, d.y)) continue;
+    if (d.kind === "para") { ctx.fillStyle = "#ffd166"; ctx.beginPath(); ctx.arc(d.x, d.y, 6, 0, 6.29); ctx.fill(); ctx.fillStyle = "#e0a42a"; ctx.beginPath(); ctx.arc(d.x, d.y, 3, 0, 6.29); ctx.fill(); }
+    else if (d.kind === "mal") { ctx.fillStyle = "#b07a45"; ctx.fillRect(d.x - 5, d.y - 5, 10, 10); }
+    else if (d.kind === "can") { ctx.fillStyle = "#fff"; rr(ctx, d.x - 9, d.y - 7, 18, 14, 3); ctx.fill(); ctx.fillStyle = "#e53935"; ctx.fillRect(d.x - 2, d.y - 5, 4, 10); ctx.fillRect(d.x - 5, d.y - 2, 10, 4); }
+    else { ctx.fillStyle = "#3d5a2a"; ctx.beginPath(); ctx.arc(d.x, d.y, 6, 0, 6.29); ctx.fill(); ctx.fillStyle = "#222"; ctx.fillRect(d.x - 2, d.y - 9, 4, 4); }
+  }
+
+  // engeller + karakterler (y'ye göre sıralı)
+  const A = ARMORS[G.armor], list = [];
+  for (const c of CARS) if (vis(c.x, c.y, 80)) list.push({ y: c.y + c.h, f: () => drawCar(c) });
+  for (const r of RUINS) if (vis(r.x + r.w / 2, r.y + r.h / 2, 260)) list.push({ y: r.y + r.h, f: () => drawRuin(r) });
+  for (const r of G.residents) list.push({ y: r.y, f: () => {
+    const lk = roleLook(r.role);
+    drawChar(r.x, r.y, { ...lk, walk: r.walk, moving: true, scale: 0.85, face: r.face, gun: r.role === "asker", gunCol: "#222", gunW: 3, gunL: 10 });
+  } });
+  for (const s of G.survivors) {
+    if (!vis(s.x, s.y)) continue;
+    list.push({ y: s.y, f: () => {
+      drawChar(s.x, s.y, { ...roleLook(s.role), walk: s.walk + (s.follow ? 0 : performance.now() / 160), moving: s.follow, wave: !s.follow, flash: s.hitT > 0.6 });
+      if (!s.follow) {
+        ctx.fillStyle = "#fff"; rr(ctx, s.x - 40, s.y - 58, 80, 26, 9); ctx.fill();
+        ctx.textAlign = "center"; ctx.fillStyle = "#c0392b"; ctx.font = "bold 11px Segoe UI, sans-serif"; ctx.fillText("Yardım!", s.x, s.y - 46);
+        ctx.fillStyle = "#555"; ctx.font = "10px Segoe UI, sans-serif"; ctx.fillText(ROLES[s.role].name, s.x, s.y - 35);
+      }
+    } });
+  }
+  for (const z of G.zombies) {
+    if (!vis(z.x, z.y)) continue;
+    list.push({ y: z.y, f: () => {
+      const sc = z.type === "boss" ? 2.4 : z.r / 14;
+      drawChar(z.x, z.y, { zombie: true, fat: z.type === "bomber", big: z.type === "boss", shirt: z.shirt, pants: "#3a3530", skin: z.col, walk: z.walk, moving: true, face: z.face, flash: z.flash > 0, scale: z.type === "bomber" ? 1.05 : sc });
+      if (z.type === "bomber" && G.deadT <= 0 && dist2(z, p) < 120 * 120) { ctx.fillStyle = `rgba(255,80,0,${0.3 + Math.sin(performance.now() / 70) * 0.25})`; ctx.beginPath(); ctx.arc(z.x, z.y - 4, 18, 0, 6.29); ctx.fill(); }
+      if (z.type === "spitter") { ctx.fillStyle = "#b6e34c"; ctx.beginPath(); ctx.arc(z.x + Math.cos(z.face) * 6, z.y - 13 * sc, 2.5, 0, 6.29); ctx.fill(); }
+      if (z.hp < z.max && z.type !== "boss") { const w = z.r * 2.2; ctx.fillStyle = "rgba(0,0,0,.5)"; ctx.fillRect(z.x - w / 2, z.y - z.r * 2.3 - 8, w, 4); ctx.fillStyle = "#ff4d5e"; ctx.fillRect(z.x - w / 2, z.y - z.r * 2.3 - 8, w * z.hp / z.max, 4); }
+    } });
+  }
+  if (G.deadT <= 0) list.push({ y: p.y, f: () => {
+    drawChar(p.x, p.y, { shirt: A.shirt, pants: A.pants, skin: "#f1c27d", hair: A.helmet ? null : "#3b2414", helmet: A.helmet, walk: p.walk, moving: p.moving, face: p.face,
+      gun: true, gunCol: G.weapon === 3 ? "#5ef0ff" : "#222", gunW: [3, 4, 4, 5][G.weapon], gunL: [6, 12, 14, 16][G.weapon], flash: p.hurt > 0.18, muzzle: p.flash > 0, scale: 1.1 });
+    if (p.rel > 0) { const k = 1 - p.rel / WEAPONS[G.weapon].reload; ctx.fillStyle = "rgba(0,0,0,.6)"; ctx.fillRect(p.x - 20, p.y - 44, 40, 5); ctx.fillStyle = "#ffd166"; ctx.fillRect(p.x - 20, p.y - 44, 40 * k, 5); }
+    if (G.lootR) { ctx.strokeStyle = "#ffd166"; ctx.lineWidth = 5; ctx.beginPath(); ctx.arc(p.x, p.y - 6, 26, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * G.lootT / 1.6); ctx.stroke(); }
+  } });
+  for (const t of TREES) if (vis(t.x, t.y)) list.push({ y: t.y + t.r * 0.5, f: () => {
+    ctx.fillStyle = "#4a3320"; ctx.fillRect(t.x - 3, t.y, 6, t.r * 0.6);
+    ctx.fillStyle = "rgba(0,0,0,.25)"; ctx.beginPath(); ctx.ellipse(t.x + 5, t.y + t.r * 0.55, t.r, t.r * 0.45, 0, 0, 6.29); ctx.fill();
+    ctx.fillStyle = "#2e4a22"; ctx.beginPath(); ctx.arc(t.x, t.y - t.r * 0.4, t.r, 0, 6.29); ctx.fill();
+    ctx.fillStyle = "#3d6b2c"; ctx.beginPath(); ctx.arc(t.x - t.r * 0.3, t.y - t.r * 0.7, t.r * 0.55, 0, 6.29); ctx.fill();
+  } });
+  list.sort((a, b) => a.y - b.y).forEach(o => o.f());
+
+  // mermiler, asit, bombalar, efektler
+  ctx.lineCap = "round";
+  for (const b of G.bullets) { ctx.strokeStyle = b.col; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(b.x, b.y); ctx.lineTo(b.x - b.vx * 0.018, b.y - b.vy * 0.018); ctx.stroke(); }
+  for (const a of G.acid) { ctx.fillStyle = "#b6e34c"; ctx.beginPath(); ctx.arc(a.x, a.y, 6, 0, 6.29); ctx.fill(); ctx.fillStyle = "rgba(182,227,76,.35)"; ctx.beginPath(); ctx.arc(a.x - a.vx * 0.02, a.y - a.vy * 0.02, 5, 0, 6.29); ctx.fill(); }
+  for (const n of G.nadesF) {
+    ctx.fillStyle = "rgba(0,0,0,.3)"; ctx.beginPath(); ctx.ellipse(n.x, n.y + 8, 6, 3, 0, 0, 6.29); ctx.fill();
+    ctx.fillStyle = "#3d5a2a"; ctx.beginPath(); ctx.arc(n.x, n.y - n.h, 6, 0, 6.29); ctx.fill();
+  }
+  for (const b of G.booms) {
+    const k = b.t / 0.45;
+    ctx.fillStyle = `rgba(255,${180 - k * 120},60,${0.7 * (1 - k)})`; ctx.beginPath(); ctx.arc(b.x, b.y, b.r * (0.3 + k * 0.8), 0, 6.29); ctx.fill();
+    ctx.strokeStyle = `rgba(255,255,255,${0.6 * (1 - k)})`; ctx.lineWidth = 4; ctx.beginPath(); ctx.arc(b.x, b.y, b.r * (0.5 + k), 0, 6.29); ctx.stroke();
+  }
+  for (const f of G.fx) { ctx.globalAlpha = 1 - f.t / f.life; ctx.fillStyle = f.col; ctx.beginPath(); ctx.arc(f.x, f.y, f.r, 0, 6.29); ctx.fill(); }
+  ctx.globalAlpha = 1;
+  ctx.font = "bold 15px Segoe UI, sans-serif"; ctx.textAlign = "center";
+  for (const t of G.texts) { ctx.globalAlpha = 1 - t.t / 1.2; ctx.fillStyle = "#000"; ctx.fillText(t.text, t.x + 1, t.y - t.t * 40 + 1); ctx.fillStyle = t.col; ctx.fillText(t.text, t.x, t.y - t.t * 40); }
+  ctx.globalAlpha = 1;
+  ctx.restore();
+
+  // karanlık ve ışıklar
+  let dark = 0;
+  if (G.phase === "night") dark = 0.7;
+  else if (G.phaseT > DAY_LEN - 10) dark = (G.phaseT - (DAY_LEN - 10)) / 10 * 0.7;
+  else if (G.phaseT < 5 && G.day > 1) dark = (1 - G.phaseT / 5) * 0.7;
+  if (dark > 0) {
+    const L = lctx, s = 0.5;
+    L.setTransform(1, 0, 0, 1, 0, 0); L.globalCompositeOperation = "source-over"; L.clearRect(0, 0, light.width, light.height);
+    L.fillStyle = `rgba(6,8,28,${dark})`; L.fillRect(0, 0, light.width, light.height);
+    L.globalCompositeOperation = "destination-out";
+    const hole = (wx, wy, r, a = 1) => {
+      const x = (wx - camX) * s, y = (wy - camY) * s, R = r * s;
+      if (x < -R || y < -R || x > light.width + R || y > light.height + R) return;
+      const g = L.createRadialGradient(x, y, 0, x, y, R); g.addColorStop(0, `rgba(0,0,0,${a})`); g.addColorStop(1, "rgba(0,0,0,0)");
+      L.fillStyle = g; L.fillRect(x - R, y - R, R * 2, R * 2);
+    };
+    hole(p.x + Math.cos(p.face) * 60, p.y + Math.sin(p.face) * 60, 330, 0.95); hole(p.x, p.y, 150, 1);
+    for (const [lx, ly] of LAMPS) hole(lx, ly - 20, 170, 0.85);
+    G.plots.forEach((b, i) => { if (b) hole(PLOTS[i].x, PLOTS[i].y, b.flash ? 130 : 90, 0.6); });
+    if (p.flash > 0) hole(p.x, p.y, 200, 0.6);
+    for (const b of G.booms) hole(b.x, b.y, b.r * 2.4, 1 - b.t / 0.45);
+    for (const n of G.nadesF) hole(n.x, n.y, 50, 0.5);
+    ctx.drawImage(light, 0, 0, VW, VH);
+    if (G.phase === "night") {
+      ctx.fillStyle = "#ff3030";
+      for (const z of G.zombies) { const x = z.x - camX, y = z.y - camY; if (x < -20 || y < -20 || x > VW + 20 || y > VH + 20) continue; const sc = z.type === "boss" ? 2.4 : z.r / 14; ctx.fillRect(x - 4 * sc, y - 19 * sc, 2.5 * sc, 2.5 * sc); ctx.fillRect(x + 2 * sc, y - 19 * sc, 2.5 * sc, 2.5 * sc); }
+    }
+  }
+  if (p.hurt > 0) { ctx.fillStyle = `rgba(255,0,0,${p.hurt * 0.6})`; ctx.fillRect(0, 0, VW, VH); }
+  if (p.hp < ARMORS[G.armor].hp * 0.3 && G.deadT <= 0) {
+    const g = ctx.createRadialGradient(VW / 2, VH / 2, Math.min(VW, VH) * 0.3, VW / 2, VH / 2, Math.max(VW, VH) * 0.7);
+    g.addColorStop(0, "rgba(255,0,0,0)"); g.addColorStop(1, `rgba(200,0,0,${0.25 + Math.sin(performance.now() / 250) * 0.1})`);
+    ctx.fillStyle = g; ctx.fillRect(0, 0, VW, VH);
+  }
+
+  // yön okları
+  const fol = G.survivors.filter(s => s.follow).length;
+  if (fol > 0 && !inBase(p.x, p.y)) arrow(BASE.cx, BASE.cy, "#ffd166", "Şehir", camX, camY);
+  else { let near = null, bd = 1e12; for (const s of G.survivors) if (!s.follow) { const d = dist2(s, p); if (d < bd) { bd = d; near = s; } } if (near) arrow(near.x, near.y, "#7ec8ff", "Yardım", camX, camY); }
+  if (G.boss) arrow(G.boss.x, G.boss.y, "#ff4d5e", "DEV", camX, camY);
+  if (G.deadT > 0) {
+    ctx.fillStyle = "rgba(0,0,0,.55)"; ctx.fillRect(0, 0, VW, VH);
+    ctx.fillStyle = "#fff"; ctx.font = "bold 30px Segoe UI, sans-serif"; ctx.textAlign = "center";
+    ctx.fillText("Yaralandın!", VW / 2, VH / 2 - 10);
+    ctx.font = "16px Segoe UI, sans-serif"; ctx.fillText("Şehre geri taşınıyorsun...", VW / 2, VH / 2 + 20);
+  }
+  if (joy.on) {
+    ctx.strokeStyle = "rgba(255,255,255,.35)"; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(joy.ox, joy.oy, 50, 0, 6.29); ctx.stroke();
+    ctx.fillStyle = "rgba(255,255,255,.35)"; ctx.beginPath(); ctx.arc(joy.ox + joy.dx * 50, joy.oy + joy.dy * 50, 22, 0, 6.29); ctx.fill();
+  }
+  drawMini();
+}
+
+function arrow(tx, ty, col, label, camX, camY) {
+  const sx = tx - camX, sy = ty - camY;
+  if (sx > 0 && sx < VW && sy > 0 && sy < VH) return;
+  const cx = VW / 2, cy = VH / 2, a = Math.atan2(sy - cy, sx - cx);
+  const m = 70, ex = clamp(cx + Math.cos(a) * 2000, m, VW - m), ey = clamp(cy + Math.sin(a) * 2000, m + 60, VH - m - 60);
+  ctx.save(); ctx.translate(ex, ey); ctx.rotate(a);
+  ctx.fillStyle = col; ctx.beginPath(); ctx.moveTo(18, 0); ctx.lineTo(-10, -12); ctx.lineTo(-4, 0); ctx.lineTo(-10, 12); ctx.closePath(); ctx.fill();
+  ctx.restore();
+  ctx.fillStyle = col; ctx.font = "bold 13px Segoe UI, sans-serif"; ctx.textAlign = "center";
+  ctx.fillText(label, ex - Math.cos(a) * 28, ey - Math.sin(a) * 28 + 4);
+}
+
+const miniBg = document.createElement("canvas"); miniBg.width = miniBg.height = 160;
+(function () {
+  const m = miniBg.getContext("2d"), k = 160 / WORLD;
+  m.fillStyle = "#2c3d22"; m.fillRect(0, 0, 160, 160);
+  m.fillStyle = "#45454a"; for (let i = CELL; i < WORLD; i += CELL) { m.fillRect(0, i * k - 1, 160, 2); m.fillRect(i * k - 1, 0, 2, 160); }
+  m.fillStyle = "#77736c"; for (const r of RUINS) m.fillRect(r.x * k, r.y * k, Math.max(2, r.w * k), Math.max(2, r.h * k));
+})();
+function drawMini() {
+  const S = mini.width, k = S / WORLD;
+  mctx.drawImage(miniBg, 0, 0, S, S);
+  mctx.fillStyle = G.wall > 0 ? "#c9b48a" : "#a0413a"; mctx.fillRect(BASE.x * k, BASE.y * k, BASE.w * k, BASE.h * k);
+  mctx.fillStyle = "#ffcf4a"; for (const r of RUINS) if (r.door && G.day - r.lootDay >= 2) mctx.fillRect(r.dx * k - 1, r.dy * k - 1, 2, 2);
+  mctx.fillStyle = "#a0703c"; for (const c of G.crates) mctx.fillRect(c.x * k - 1, c.y * k - 1, 2, 2);
+  mctx.fillStyle = "#e74c3c"; for (const z of G.zombies) mctx.fillRect(z.x * k - 1, z.y * k - 1, z.type === "boss" ? 5 : 2, z.type === "boss" ? 5 : 2);
+  mctx.fillStyle = "#7ec8ff"; for (const s of G.survivors) mctx.fillRect(s.x * k - 2, s.y * k - 2, 4, 4);
+  mctx.fillStyle = "#fff"; mctx.beginPath(); mctx.arc(G.p.x * k, G.p.y * k, 3.5, 0, 6.29); mctx.fill();
+}
+
+// ================== ARAYÜZ ==================
+function updateHud() {
+  const p = G.p, A = ARMORS[G.armor], W = WEAPONS[G.weapon];
+  $("hpBar").style.width = clamp(p.hp / A.hp * 100, 0, 100) + "%"; $("hpTxt").textContent = Math.max(0, Math.ceil(p.hp)) + " / " + A.hp;
+  $("stBar").style.width = p.st + "%";
+  $("wallBar").style.width = clamp(G.wall / G.wallMax * 100, 0, 100) + "%"; $("wallTxt").textContent = Math.floor(G.wall) + " / " + G.wallMax;
+  $("sPara").textContent = Math.floor(G.para); $("sMal").textContent = Math.floor(G.mal);
+  $("sPop").textContent = G.pop + " / " + G.cap; $("sFol").textContent = G.survivors.filter(s => s.follow).length;
+  $("sArm").textContent = A.name;
+  $("wName").textContent = W.name + (G.dmgLv ? " +" + G.dmgLv : "");
+  $("wAmmo").textContent = p.rel > 0 ? "doluyor" : p.ammo + "/" + W.mag; $("wNade").textContent = G.nades;
+  $("cDay").textContent = "Gün " + G.day;
+  const night = G.phase === "night", len = night ? nightLen(G.day) : DAY_LEN, left = Math.max(0, Math.ceil(len - G.phaseT));
+  $("cPhase").textContent = night ? `Gece · sabaha ${left} sn` : `Gündüz · geceye ${left} sn`;
+  $("cBar").style.width = (G.phaseT / len * 100) + "%"; $("cBar").style.background = night ? "#7b6cff" : "#ffd166";
+  $("mission").textContent = "Görev: " + missionText();
+  if (G.boss) { $("boss").style.display = "block"; $("bossBar").style.width = clamp(G.boss.hp / G.boss.max * 100, 0, 100) + "%"; }
+  else $("boss").style.display = "none";
+}
+
+function buildCost(type) {
+  const n = cnt(type), f = 1 + n * 0.3, d = BUILD[type];
+  return { para: Math.round(d.para * f), mal: Math.round(d.mal * f), n };
+}
+const hasWorkshop = () => cnt("atolye") > 0;
+const dmgCost = () => Math.round(60 * Math.pow(G.dmgLv + 1, 1.6));
+const towerUp = lv => ({ para: 90 * lv, mal: 60 * lv });
+
+let panelKind = null;
+function openPanel(kind) { if (!running) return; paused = true; panelKind = kind; drawPanel(); $("panel").classList.add("show"); }
+function closePanel() { $("panel").classList.remove("show"); panelKind = null; paused = false; $("bPause").textContent = "Duraklat (P)"; }
+
+function drawPanel() {
+  const inside = inBase(G.p.x, G.p.y) && G.deadT <= 0, free = G.plots.filter(b => !b).length;
+  const can = (para, mal = 0) => G.para >= para && G.mal >= mal;
+  let h = `<p style="margin:0 0 10px">Para: <b style="color:#ffd166">${Math.floor(G.para)}</b> &nbsp; Malzeme: <b style="color:#d9a066">${Math.floor(G.mal)}</b></p>`;
+  if (panelKind === "city") {
+    h = `<h2>Şehir</h2>` + h;
+    if (!inside) h += `<div class="warn">İnşa etmek için şehrin içinde olmalısın.</div>`;
+    h += `<p style="margin:0 0 6px">Nüfus: ${G.pop} / ${G.cap} &nbsp; Boş arsa: ${free}</p><div class="roles">` +
+      ROLE_KEYS.map(k => `<span><b>${ROLES[k].name}</b> ${G.residents.filter(r => r.role === k).length} · ${ROLES[k].desc}</span>`).join("") + `</div><h3>Binalar</h3>`;
+    for (const t in BUILD) {
+      const d = BUILD[t], c = buildCost(t), maxed = d.max && c.n >= d.max, ok = inside && free > 0 && !maxed && can(c.para, c.mal);
+      h += `<div class="item"><div class="info"><b>${d.name} ${c.n ? `<span class="tag">${c.n} adet</span>` : ""}</b><small>${d.desc}</small></div>
+        <div class="cost">${maxed ? "Tamam" : `${c.para} para<br>${c.mal} malzeme`}</div>
+        <button class="b green" data-build="${t}" ${ok ? "" : "disabled"}>İnşa et</button></div>`;
+    }
+    const towers = G.plots.map((b, i) => [b, i]).filter(([b]) => b && b.type === "kule");
+    if (towers.length) {
+      h += `<h3>Kule yükseltmeleri</h3>`;
+      towers.forEach(([b, i], n) => {
+        const c = towerUp(b.lv), max = b.lv >= 3;
+        h += `<div class="item"><div class="info"><b>Kule ${n + 1} · Seviye ${b.lv}</b><small>${max ? "En yüksek seviye: delici mermi" : "Daha çok hasar, menzil ve hız" + (b.lv === 2 ? ", delici mermi" : "")}</small></div>
+          <div class="cost">${max ? "" : `${c.para} para<br>${c.mal} malzeme`}</div>
+          ${max ? `<span class="tag on">Tam</span>` : `<button class="b green" data-tup="${i}" ${inside && can(c.para, c.mal) ? "" : "disabled"}>Yükselt</button>`}</div>`;
+      });
+    }
+    h += `<h3>Sur (${Math.floor(G.wall)} / ${G.wallMax})</h3>
+      <div class="item"><div class="info"><b>Suru onar</b><small>Surun %40'ını onarır</small></div><div class="cost">10 para<br>15 malzeme</div>
+        <button class="b green" data-wall="fix" ${inside && G.wall < G.wallMax && can(10, 15) ? "" : "disabled"}>Onar</button></div>
+      <div class="item"><div class="info"><b>Suru güçlendir</b><small>Sur dayanıklılığı +150</small></div><div class="cost">60 para<br>60 malzeme</div>
+        <button class="b green" data-wall="up" ${inside && can(60, 60) ? "" : "disabled"}>Güçlendir</button></div>`;
+  } else {
+    h = `<h2>Mağaza</h2>` + h;
+    if (!inside) h += `<div class="warn">Alışveriş için şehrin içinde olmalısın.</div>`;
+    h += `<h3>Silahlar</h3>`;
+    WEAPONS.forEach((w, i) => {
+      const own = i <= G.weapon, lock = w.ws && !hasWorkshop();
+      h += `<div class="item"><div class="info"><b>${w.name}</b><small>Hasar ${w.dmg}${w.pellets > 1 ? " x" + w.pellets : ""} · Hız ${w.rate}/sn · Menzil ${w.range} · Şarjör ${w.mag}${w.pierce ? " · Delip geçer" : ""}${lock ? " · Atölye gerekli" : ""}</small></div>
+        ${i === G.weapon ? `<span class="tag on">Kullanılıyor</span>` : own ? `<span class="tag">Geçildi</span>` :
+        `<div class="cost">${w.cost} para</div><button class="b" data-wep="${i}" ${inside && !lock && i === G.weapon + 1 && can(w.cost) ? "" : "disabled"}>Al</button>`}</div>`;
+    });
+    h += `<div class="item"><div class="info"><b>Hasar Geliştirme (Seviye ${G.dmgLv})</b><small>Her seviye silah hasarını %20 artırır</small></div>
+      <div class="cost">${dmgCost()} para</div><button class="b" data-dmg="1" ${inside && can(dmgCost()) ? "" : "disabled"}>Geliştir</button></div>`;
+    h += `<h3>Kıyafetler</h3>`;
+    ARMORS.forEach((a, i) => {
+      const own = i <= G.armor, lock = a.ws && !hasWorkshop();
+      h += `<div class="item"><div class="info"><b>${a.name}</b><small>Can ${a.hp} · Koruma %${Math.round(a.armor * 100)}${a.speed > 1 ? " · Hız +%" + Math.round((a.speed - 1) * 100) : ""}${lock ? " · Atölye gerekli" : ""}</small></div>
+        ${i === G.armor ? `<span class="tag on">Giyiliyor</span>` : own ? `<span class="tag">Geçildi</span>` :
+        `<div class="cost">${a.cost} para</div><button class="b" data-arm="${i}" ${inside && !lock && i === G.armor + 1 && can(a.cost) ? "" : "disabled"}>Al</button>`}</div>`;
+    });
+    h += `<h3>Malzemeler</h3>
+      <div class="item"><div class="info"><b>El bombası (3 adet)</b><small>Geniş alanda büyük hasar. Elindeki: ${G.nades}</small></div><div class="cost">45 para</div>
+        <button class="b" data-buy="nade" ${inside && can(45) && G.nades < 12 ? "" : "disabled"}>Al</button></div>
+      <div class="item"><div class="info"><b>İlk yardım çantası</b><small>Canını tamamen doldurur</small></div><div class="cost">30 para</div>
+        <button class="b" data-buy="med" ${inside && can(30) && G.p.hp < ARMORS[G.armor].hp ? "" : "disabled"}>Al</button></div>`;
+  }
+  h += `<div class="row"><button class="b gray" id="pClose">Kapat</button></div>`;
+  $("panelBox").innerHTML = h;
+}
+
+$("panelBox").addEventListener("click", e => {
+  const t = e.target.closest("button"); if (!t || t.disabled) return;
+  if (t.id === "pClose") { closePanel(); return; }
+  const ok = () => { beep(600, 0.12, "triangle", 0.05); beep(900, 0.2, "triangle", 0.04); };
+  if (t.dataset.build) {
+    const type = t.dataset.build, c = buildCost(type), i = G.plots.findIndex(b => !b);
+    if (i < 0) return;
+    G.para -= c.para; G.mal -= c.mal; G.plots[i] = { type, cool: 0, lv: 1 };
+    if (type === "ev") G.cap += 4;
+    rebuildBaseRects(); toast(BUILD[type].name + " inşa edildi!"); ok();
+  }
+  if (t.dataset.tup) { const b = G.plots[+t.dataset.tup], c = towerUp(b.lv); G.para -= c.para; G.mal -= c.mal; b.lv++; toast("Kule " + b.lv + ". seviyeye yükseldi!"); ok(); }
+  if (t.dataset.wall === "fix") { G.para -= 10; G.mal -= 15; G.wall = Math.min(G.wallMax, G.wall + G.wallMax * 0.4); ok(); }
+  if (t.dataset.wall === "up") { G.para -= 60; G.mal -= 60; G.wallMax += 150; G.wall += 150; ok(); }
+  if (t.dataset.wep) { const i = +t.dataset.wep; G.para -= WEAPONS[i].cost; G.weapon = i; G.p.ammo = WEAPONS[i].mag; G.p.rel = 0; toast(WEAPONS[i].name + " alındı!"); ok(); }
+  if (t.dataset.dmg) { G.para -= dmgCost(); G.dmgLv++; ok(); }
+  if (t.dataset.arm) {
+    const i = +t.dataset.arm, old = ARMORS[G.armor]; G.para -= ARMORS[i].cost; G.armor = i;
+    G.p.hp = Math.min(ARMORS[i].hp, G.p.hp + (ARMORS[i].hp - old.hp)); toast(ARMORS[i].name + " giyildi!"); ok();
+  }
+  if (t.dataset.buy === "nade") { G.para -= 45; G.nades += 3; ok(); }
+  if (t.dataset.buy === "med") { G.para -= 30; G.p.hp = ARMORS[G.armor].hp; ok(); }
+  drawPanel(); updateHud();
+});
+
+// ================== GİRDİ ==================
+addEventListener("keydown", e => {
+  if (e.code === "Escape" && !panelKind) return;
+  keys[e.code] = true;
+  if (["ArrowUp","ArrowDown","ArrowLeft","ArrowRight","Space"].includes(e.code)) e.preventDefault();
+  if (!running) { if (e.code === "Enter" && $("startScr").classList.contains("show")) start(); return; }
+  if (e.code === "Escape" && panelKind) { closePanel(); e.stopPropagation(); }
+  else if (e.code === "KeyB") panelKind === "city" ? closePanel() : openPanel("city");
+  else if (e.code === "KeyM") panelKind === "shop" ? closePanel() : openPanel("shop");
+  else if (e.code === "KeyP" && !panelKind) togglePause();
+}, true);
+addEventListener("keyup", e => { keys[e.code] = false; });
+addEventListener("blur", () => { for (const k in keys) keys[k] = false; joy.on = false; });
+
+cv.addEventListener("pointerdown", e => { joy.on = true; joy.ox = e.clientX; joy.oy = e.clientY; joy.dx = joy.dy = 0; try { cv.setPointerCapture(e.pointerId); } catch (_) {} });
+cv.addEventListener("pointermove", e => {
+  if (!joy.on) return;
+  let dx = e.clientX - joy.ox, dy = e.clientY - joy.oy; const l = Math.hypot(dx, dy);
+  if (l > 50) { dx = dx / l * 50; dy = dy / l * 50; }
+  joy.dx = dx / 50; joy.dy = dy / 50;
+});
+["pointerup","pointercancel"].forEach(ev => cv.addEventListener(ev, () => { joy.on = false; joy.dx = joy.dy = 0; }));
+if (window.matchMedia && matchMedia("(pointer:coarse)").matches) $("touch").style.display = "flex";
+$("tRun").addEventListener("click", () => { touchRun = !touchRun; $("tRun").classList.toggle("on", touchRun); });
+$("tNade").addEventListener("click", () => throwNade());
+$("tRel").addEventListener("click", () => { if (running) startReload(); });
+
+function togglePause() { paused = !paused; $("bPause").textContent = paused ? "Devam (P)" : "Duraklat (P)"; if (paused) toast("Oyun duraklatıldı"); }
+$("bCity").addEventListener("click", () => openPanel("city"));
+$("bShop").addEventListener("click", () => openPanel("shop"));
+$("bPause").addEventListener("click", () => { if (running && !panelKind) togglePause(); });
+$("bSound").addEventListener("click", () => { soundOn = !soundOn; $("bSound").textContent = "Ses: " + (soundOn ? "Açık" : "Kapalı"); });
+
+function start() {
+  try { AC = AC || new (window.AudioContext || window.webkitAudioContext)(); AC.resume && AC.resume(); } catch (e) { AC = null; }
+  $("startScr").classList.remove("show");
+  newGame(); running = true; paused = false;
+  toast("Mavi okları takip et, hayatta kalanları bul!");
+}
+$("bStart").addEventListener("click", start);
+
+// ================== ANA DÖNGÜ ==================
+let last = performance.now();
+function frame(now) {
+  const dt = Math.min(0.05, (now - last) / 1000); last = now;
+  if (running && G) {
+    if (!paused) update(dt);
+    render();
+    G.hudT -= dt;
+    if (G.hudT <= 0) { G.hudT = 0.1; updateHud(); checkMission(); }
+  } else { ctx.fillStyle = "#1b2416"; ctx.fillRect(0, 0, VW, VH); }
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+window.__zk = { get G() { return G; }, spawnZombie, rebuildBaseRects, RUINS, blocked };
+})();
+</script>
+</body>
+</html>

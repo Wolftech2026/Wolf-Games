@@ -1,0 +1,175 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
+<title>Göktaşı Avcısı</title>
+<meta name="description" content="Uzay gemini döndür, ilerle ve ateş et. Büyük göktaşları parçalanır, küçükler hızlanır. Kalkan ve çift lazer güçlerini topla, dalgaları temizle!">
+<meta name="kumbara-tur" content="Aksiyon">
+<meta name="kumbara-boyut" content="w">
+<style>
+  html,body{margin:0;height:100%;overflow:hidden;font-family:"Segoe UI",system-ui,sans-serif;user-select:none;-webkit-user-select:none;touch-action:none}
+  body{display:flex;align-items:center;justify-content:center;background:#05030f}
+  canvas{display:block;border-radius:18px;box-shadow:0 20px 50px rgba(0,0,0,.6);margin-top:34px}
+</style>
+<script>window.WG_ESC="addEventListener('keydown',function(e){if(e.code==='Escape'||e.key==='Escape'){try{parent.postMessage('wg-exit','*')}catch(_){}}},true);";addEventListener('keydown',function(e){if(e.code==='Escape'||e.key==='Escape'){try{parent.postMessage('wg-exit','*')}catch(_){}}},true);</script></head>
+<body>
+<canvas id="c"></canvas>
+<script>
+(() => {
+"use strict";
+const W = 960, H = 600;
+const cv = document.getElementById("c"), ctx = cv.getContext("2d");
+let K = 1, DPR = 1;
+function fit() {
+  DPR = Math.min(2, devicePixelRatio || 1);
+  K = Math.min((innerWidth - 16) / W, (innerHeight - 50) / H);
+  cv.width = W * K * DPR; cv.height = H * K * DPR; cv.style.width = W * K + "px"; cv.style.height = H * K + "px";
+}
+addEventListener("resize", fit); fit();
+let AC = null;
+function beep(f, d, type = "square", v = 0.03, slide = 0) {
+  if (!AC) return;
+  try { const o = AC.createOscillator(), g = AC.createGain(), t = AC.currentTime; o.type = type; o.frequency.setValueAtTime(f, t);
+    if (slide) o.frequency.exponentialRampToValueAtTime(Math.max(40, f + slide), t + d);
+    g.gain.setValueAtTime(v, t); g.gain.exponentialRampToValueAtTime(0.0001, t + d); o.connect(g); g.connect(AC.destination); o.start(t); o.stop(t + d); } catch (e) {}
+}
+function boom(v = 0.1) { if (!AC) return; try { const b = AC.createBuffer(1, AC.sampleRate * 0.4, AC.sampleRate), a = b.getChannelData(0); for (let i = 0; i < a.length; i++) a[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / a.length, 3); const s = AC.createBufferSource(), g = AC.createGain(), f = AC.createBiquadFilter(); f.type = "lowpass"; f.frequency.value = 900; g.gain.value = v; s.buffer = b; s.connect(f); f.connect(g); g.connect(AC.destination); s.start(); } catch (e) {} }
+const rand = (a, b) => a + Math.random() * (b - a);
+const wrap = o => { if (o.x < -40) o.x += W + 80; if (o.x > W + 40) o.x -= W + 80; if (o.y < -40) o.y += H + 80; if (o.y > H + 40) o.y -= H + 80; };
+const SIZES = [0, 16, 30, 50], PTS = [0, 100, 50, 20];
+let ship, rocks = [], bullets = [], parts = [], pows = [], stars = [], score = 0, best = 0, lives = 3, wave = 0, state = "menu", t = 0, keys = {}, fireT = 0, waveT = 0, shake = 0, msg = "", msgT = 0;
+try { best = +localStorage.getItem("goktasi_best") || 0; } catch (e) {}
+for (let i = 0; i < 140; i++) stars.push({ x: rand(0, W), y: rand(0, H), s: rand(0.5, 2), b: rand(0.2, 1) });
+function makeRock(x, y, size, sp) {
+  const n = 9 + Math.floor(Math.random() * 4), pts = []; for (let i = 0; i < n; i++) pts.push(rand(0.72, 1.12));
+  const a = rand(0, 6.28), v = (sp || rand(40, 80)) * (4 - size) * 0.6;
+  return { x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, size, r: SIZES[size], pts, rot: 0, vr: rand(-1, 1), hp: size === 3 ? 2 : 1, hit: 0, tone: rand(0, 1) };
+}
+function newShip() { ship = { x: W / 2, y: H / 2, a: -Math.PI / 2, vx: 0, vy: 0, inv: 2.5, shield: 0, dbl: 0, thrust: false }; }
+function nextWave() {
+  wave++; const n = 2 + wave;
+  for (let i = 0; i < n; i++) { let x, y; do { x = rand(0, W); y = rand(0, H); } while (Math.hypot(x - ship.x, y - ship.y) < 220); rocks.push(makeRock(x, y, 3, 40 + wave * 6)); }
+  msg = "DALGA " + wave; msgT = 1.6; beep(440, 0.2, "triangle", 0.05, 220);
+}
+function start() {
+  try { AC = AC || new (window.AudioContext || window.webkitAudioContext)(); AC.resume && AC.resume(); } catch (e) {}
+  score = 0; lives = 3; wave = 0; rocks = []; bullets = []; parts = []; pows = []; newShip(); state = "play"; nextWave();
+}
+function burst(x, y, n, cols, sp = 200) { for (let i = 0; i < n; i++) { const a = rand(0, 6.28), s = rand(30, sp); parts.push({ x, y, vx: Math.cos(a) * s, vy: Math.sin(a) * s, t: 0, life: rand(0.4, 1), c: cols[i % cols.length], sz: rand(1.5, 3.5) }); } }
+function shoot() {
+  const sp = 620, mk = off => bullets.push({ x: ship.x + Math.cos(ship.a) * 18 - Math.sin(ship.a) * off, y: ship.y + Math.sin(ship.a) * 18 + Math.cos(ship.a) * off, vx: Math.cos(ship.a) * sp + ship.vx, vy: Math.sin(ship.a) * sp + ship.vy, life: 0.9 });
+  if (ship.dbl > 0) { mk(-7); mk(7); } else mk(0);
+  beep(880, 0.06, "square", 0.02, -500);
+}
+function breakRock(i) {
+  const r = rocks[i]; rocks.splice(i, 1); score += PTS[r.size];
+  burst(r.x, r.y, 10 + r.size * 6, ["#c9a27a", "#8a6a4a", "#ffd23f"], 160); boom(0.04 + r.size * 0.03); shake = Math.max(shake, r.size * 0.05);
+  if (r.size > 1) for (let k = 0; k < 2; k++) { const n = makeRock(r.x, r.y, r.size - 1, 50 + wave * 6); rocks.push(n); }
+  if (Math.random() < (r.size === 3 ? 0.18 : 0.06)) pows.push({ x: r.x, y: r.y, type: Math.random() < 0.5 ? "shield" : "dbl", t: 9 });
+}
+function update(dt) {
+  t += dt; msgT = Math.max(0, msgT - dt); shake = Math.max(0, shake - dt);
+  for (const p of parts) { p.t += dt; p.x += p.vx * dt; p.y += p.vy * dt; p.vx *= 0.98; p.vy *= 0.98; } parts = parts.filter(p => p.t < p.life);
+  for (const r of rocks) { r.x += r.vx * dt; r.y += r.vy * dt; r.rot += r.vr * dt; r.hit = Math.max(0, r.hit - dt); wrap(r); }
+  if (state !== "play" && state !== "dead") return;
+  // gemi
+  if (state === "play") {
+    const left = keys.ArrowLeft || keys.KeyA || touch.left, right = keys.ArrowRight || keys.KeyD || touch.right, th = keys.ArrowUp || keys.KeyW || touch.thrust;
+    if (left) ship.a -= 4.4 * dt; if (right) ship.a += 4.4 * dt;
+    ship.thrust = !!th;
+    if (th) { ship.vx += Math.cos(ship.a) * 380 * dt; ship.vy += Math.sin(ship.a) * 380 * dt; if (Math.random() < 0.7) parts.push({ x: ship.x - Math.cos(ship.a) * 14, y: ship.y - Math.sin(ship.a) * 14, vx: -Math.cos(ship.a) * 160 + rand(-30, 30), vy: -Math.sin(ship.a) * 160 + rand(-30, 30), t: 0, life: 0.3, c: Math.random() < 0.5 ? "#ffb000" : "#ff5a1f", sz: 2.5 }); }
+    const sp = Math.hypot(ship.vx, ship.vy); if (sp > 420) { ship.vx *= 420 / sp; ship.vy *= 420 / sp; }
+    ship.vx *= Math.pow(0.55, dt); ship.vy *= Math.pow(0.55, dt);
+    ship.x += ship.vx * dt; ship.y += ship.vy * dt; wrap(ship);
+    ship.inv = Math.max(0, ship.inv - dt); ship.shield = Math.max(0, ship.shield - dt); ship.dbl = Math.max(0, ship.dbl - dt);
+    fireT -= dt; if ((keys.Space || touch.fire) && fireT <= 0) { shoot(); fireT = 0.18; }
+  } else { waveT -= dt; if (waveT <= 0) { if (lives <= 0) { state = "over"; if (score > best) { best = score; try { localStorage.setItem("goktasi_best", best); } catch (e) {} } } else { newShip(); state = "play"; } } }
+  for (const b of bullets) { b.x += b.vx * dt; b.y += b.vy * dt; b.life -= dt; wrap(b); }
+  bullets = bullets.filter(b => b.life > 0);
+  for (let i = bullets.length - 1; i >= 0; i--) { const b = bullets[i]; for (let j = rocks.length - 1; j >= 0; j--) { const r = rocks[j]; if (Math.hypot(b.x - r.x, b.y - r.y) < r.r) { bullets.splice(i, 1); r.hp--; r.hit = 0.1; if (r.hp <= 0) breakRock(j); else { beep(200, 0.05, "square", 0.03); burst(b.x, b.y, 5, ["#c9a27a"], 90); } break; } } }
+  for (const p of pows) { p.t -= dt; p.x += Math.sin(t * 2 + p.y) * 10 * dt; }
+  pows = pows.filter(p => p.t > 0);
+  if (state === "play") {
+    for (let i = pows.length - 1; i >= 0; i--) { const p = pows[i]; if (Math.hypot(p.x - ship.x, p.y - ship.y) < 26) { if (p.type === "shield") ship.shield = 8; else ship.dbl = 10; pows.splice(i, 1); beep(660, 0.1, "triangle", 0.05); setTimeout(() => beep(990, 0.15, "triangle", 0.05), 80); msg = p.type === "shield" ? "KALKAN" : "ÇİFT LAZER"; msgT = 1; } }
+    if (ship.inv <= 0) for (let j = rocks.length - 1; j >= 0; j--) { const r = rocks[j]; if (Math.hypot(r.x - ship.x, r.y - ship.y) < r.r * 0.85 + 11) {
+      if (ship.shield > 0) { breakRock(j); ship.shield = Math.max(0, ship.shield - 2.5); continue; }
+      lives--; burst(ship.x, ship.y, 50, ["#ffd23f", "#ff5a1f", "#fff", "#5ec8ff"], 280); boom(0.2); shake = 0.5; state = "dead"; waveT = 1.8; break; } }
+    if (!rocks.length) nextWave();
+  }
+}
+const touch = {};
+function rr(x, y, w, h, r) { ctx.beginPath(); if (ctx.roundRect) ctx.roundRect(x, y, w, h, r); else ctx.rect(x, y, w, h); }
+function text(s, x, y, size, fill = "#fff", align = "center") { ctx.font = `900 ${size}px Segoe UI, sans-serif`; ctx.textAlign = align; ctx.lineJoin = "round"; ctx.strokeStyle = "#0a0520"; ctx.lineWidth = size / 5; ctx.strokeText(s, x, y); ctx.fillStyle = fill; ctx.fillText(s, x, y); }
+function drawRock(r) {
+  ctx.save(); ctx.translate(r.x, r.y); ctx.rotate(r.rot);
+  const n = r.pts.length;
+  ctx.beginPath(); for (let i = 0; i < n; i++) { const a = i / n * 6.283, d = r.r * r.pts[i]; ctx.lineTo(Math.cos(a) * d, Math.sin(a) * d); } ctx.closePath();
+  const g = ctx.createRadialGradient(-r.r * 0.3, -r.r * 0.3, r.r * 0.1, 0, 0, r.r * 1.1); g.addColorStop(0, r.hit ? "#fff" : r.tone < 0.5 ? "#b48a64" : "#9a8f86"); g.addColorStop(1, r.tone < 0.5 ? "#4a3220" : "#3a3530");
+  ctx.fillStyle = g; ctx.fill(); ctx.strokeStyle = "rgba(0,0,0,.4)"; ctx.lineWidth = 2; ctx.stroke();
+  ctx.fillStyle = "rgba(0,0,0,.22)"; for (let i = 0; i < r.size + 1; i++) { ctx.beginPath(); ctx.arc(Math.cos(i * 2.1) * r.r * 0.45, Math.sin(i * 2.1) * r.r * 0.4, r.r * 0.16, 0, 6.29); ctx.fill(); }
+  ctx.restore();
+}
+function drawShip(x, y, a, alpha = 1) {
+  ctx.save(); ctx.translate(x, y); ctx.rotate(a); ctx.globalAlpha = alpha;
+  ctx.fillStyle = "#e11d2e"; ctx.beginPath(); ctx.moveTo(-10, -12); ctx.lineTo(-16, -16); ctx.lineTo(-6, -4); ctx.fill(); ctx.beginPath(); ctx.moveTo(-10, 12); ctx.lineTo(-16, 16); ctx.lineTo(-6, 4); ctx.fill();
+  ctx.fillStyle = "#f2f4fa"; ctx.beginPath(); ctx.moveTo(20, 0); ctx.lineTo(-12, -11); ctx.lineTo(-6, 0); ctx.lineTo(-12, 11); ctx.closePath(); ctx.fill();
+  ctx.fillStyle = "#ffd23f"; ctx.beginPath(); ctx.ellipse(4, 0, 6, 4, 0, 0, 6.29); ctx.fill();
+  ctx.restore(); ctx.globalAlpha = 1;
+}
+function draw() {
+  ctx.setTransform(DPR * K, 0, 0, DPR * K, 0, 0);
+  ctx.fillStyle = "#07041a"; ctx.fillRect(0, 0, W, H);
+  const neb = ctx.createRadialGradient(700, 160, 20, 700, 160, 420); neb.addColorStop(0, "rgba(140,60,200,.25)"); neb.addColorStop(1, "rgba(0,0,0,0)"); ctx.fillStyle = neb; ctx.fillRect(0, 0, W, H);
+  const neb2 = ctx.createRadialGradient(180, 480, 20, 180, 480, 380); neb2.addColorStop(0, "rgba(40,120,220,.2)"); neb2.addColorStop(1, "rgba(0,0,0,0)"); ctx.fillStyle = neb2; ctx.fillRect(0, 0, W, H);
+  for (const s of stars) { ctx.globalAlpha = s.b * (0.6 + Math.sin(t * 2 + s.x) * 0.4); ctx.fillStyle = "#fff"; ctx.fillRect(s.x, s.y, s.s, s.s); } ctx.globalAlpha = 1;
+  ctx.save(); if (shake > 0) ctx.translate(rand(-1, 1) * shake * 20, rand(-1, 1) * shake * 20);
+  for (const r of rocks) drawRock(r);
+  for (const p of pows) { ctx.save(); ctx.translate(p.x, p.y); ctx.globalAlpha = p.t < 2 ? (Math.floor(t * 8) % 2 ? 0.4 : 1) : 1; ctx.fillStyle = p.type === "shield" ? "#3ad6ff" : "#ff5a5f"; ctx.beginPath(); ctx.arc(0, 0, 13, 0, 6.29); ctx.fill(); ctx.strokeStyle = "#fff"; ctx.lineWidth = 2; ctx.stroke(); ctx.fillStyle = "#fff"; ctx.font = "900 12px Segoe UI"; ctx.textAlign = "center"; ctx.fillText(p.type === "shield" ? "K" : "2X", 0, 4); ctx.restore(); }
+  ctx.globalAlpha = 1;
+  for (const b of bullets) { ctx.strokeStyle = ship && ship.dbl > 0 ? "#ff5a5f" : "#ffd23f"; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(b.x, b.y); ctx.lineTo(b.x - b.vx * 0.02, b.y - b.vy * 0.02); ctx.stroke(); }
+  if (state === "play" && ship) {
+    const blink = ship.inv > 0 && Math.floor(t * 10) % 2;
+    if (ship.thrust) { ctx.save(); ctx.translate(ship.x, ship.y); ctx.rotate(ship.a); ctx.fillStyle = "#ffb000"; ctx.beginPath(); ctx.moveTo(-8, -5); ctx.lineTo(-20 - Math.random() * 10, 0); ctx.lineTo(-8, 5); ctx.fill(); ctx.restore(); }
+    drawShip(ship.x, ship.y, ship.a, blink ? 0.3 : 1);
+    if (ship.shield > 0) { ctx.strokeStyle = `rgba(58,214,255,${ship.shield < 2 ? (Math.floor(t * 8) % 2 ? 0.2 : 0.8) : 0.7})`; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(ship.x, ship.y, 26, 0, 6.29); ctx.stroke(); }
+  }
+  for (const p of parts) { ctx.globalAlpha = Math.max(0, 1 - p.t / p.life); ctx.fillStyle = p.c; ctx.fillRect(p.x - p.sz / 2, p.y - p.sz / 2, p.sz, p.sz); } ctx.globalAlpha = 1;
+  ctx.restore();
+  if (state !== "menu") {
+    text(String(score), 20, 44, 30, "#fff", "left"); ctx.fillStyle = "#b9a8ff"; ctx.font = "800 12px Segoe UI, sans-serif"; ctx.textAlign = "left"; ctx.fillText("EN İYİ " + best + "   ·   DALGA " + wave, 22, 64);
+    for (let i = 0; i < lives; i++) drawShip(W - 30 - i * 30, 32, -Math.PI / 2, 0.9);
+    if (ship && ship.dbl > 0) { ctx.fillStyle = "#ff5a5f"; ctx.font = "800 12px Segoe UI"; ctx.textAlign = "right"; ctx.fillText("ÇİFT LAZER " + Math.ceil(ship.dbl), W - 20, 70); }
+    if (msgT > 0) { ctx.globalAlpha = Math.min(1, msgT * 3); text(msg, W / 2, 140, 42, "#ffd23f"); ctx.globalAlpha = 1; }
+    // dokunmatik düğmeler
+    if (touchUsed) { for (const b of tbtn()) { rr(b.x, b.y, b.w, b.h, 22); ctx.fillStyle = touch[b.id] ? "rgba(255,210,63,.55)" : "rgba(255,255,255,.14)"; ctx.fill(); ctx.fillStyle = "#fff"; ctx.font = "900 15px Segoe UI"; ctx.textAlign = "center"; ctx.fillText(b.l, b.x + b.w / 2, b.y + b.h / 2 + 5); } }
+  }
+  if (state === "menu" || state === "over") {
+    ctx.fillStyle = "rgba(5,3,20,.6)"; ctx.fillRect(0, 0, W, H);
+    if (state === "menu") {
+      text("GÖKTAŞI", W / 2, 170, 72, "#ffd23f"); text("AVCISI", W / 2, 236, 54, "#fff");
+      ctx.fillStyle = "#dcd6ff"; ctx.font = "700 16px Segoe UI, sans-serif"; ctx.textAlign = "center";
+      ["Sol / Sağ: dön   ·   Yukarı: ilerle   ·   Boşluk: ateş", "Büyük göktaşları iki vuruşta parçalanır, parçalar hızlanır.", "Mavi K: kalkan   ·   Kırmızı 2X: çift lazer", "Telefonda ekrandaki düğmeleri kullan."].forEach((l, i) => ctx.fillText(l, W / 2, 290 + i * 28));
+    } else { text("OYUN BİTTİ", W / 2, 210, 58, "#ffd23f"); text(String(score), W / 2, 290, 64, "#fff"); ctx.fillStyle = "#dcd6ff"; ctx.font = "800 17px Segoe UI, sans-serif"; ctx.textAlign = "center"; ctx.fillText("Dalga " + wave + "  ·  En iyi: " + best, W / 2, 330); }
+    rr(W / 2 - 110, 430, 220, 56, 28); ctx.fillStyle = "#ffd23f"; ctx.fill();
+    ctx.fillStyle = "#3a2400"; ctx.font = "900 20px Segoe UI, sans-serif"; ctx.textAlign = "center"; ctx.fillText(state === "menu" ? "BAŞLA" : "TEKRAR OYNA", W / 2, 465);
+  }
+}
+let touchUsed = false;
+function tbtn() { return [{ id: "left", l: "SOL", x: 20, y: H - 100, w: 90, h: 80 }, { id: "right", l: "SAĞ", x: 120, y: H - 100, w: 90, h: 80 }, { id: "thrust", l: "İLERİ", x: W - 210, y: H - 100, w: 90, h: 80 }, { id: "fire", l: "ATEŞ", x: W - 110, y: H - 100, w: 90, h: 80 }]; }
+let last = performance.now();
+function loop(now) { const dt = Math.min(0.033, (now - last) / 1000); last = now; update(dt); draw(); requestAnimationFrame(loop); }
+requestAnimationFrame(loop);
+addEventListener("keydown", e => { keys[e.code] = true; if (["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "Space"].includes(e.code)) e.preventDefault(); if ((e.code === "Space" || e.code === "Enter") && (state === "menu" || state === "over")) { keys.Space = false; start(); } });
+addEventListener("keyup", e => { keys[e.code] = false; });
+function toG(e) { const r = cv.getBoundingClientRect(); return { x: (e.clientX - r.left) / r.width * W, y: (e.clientY - r.top) / r.height * H }; }
+const ptrs = {};
+function refresh() { for (const k of ["left", "right", "thrust", "fire"]) touch[k] = false; for (const id in ptrs) if (ptrs[id]) touch[ptrs[id]] = true; }
+function hitBtn(p) { for (const b of tbtn()) if (p.x >= b.x && p.x <= b.x + b.w && p.y >= b.y && p.y <= b.y + b.h) return b.id; return null; }
+cv.addEventListener("pointerdown", e => { const p = toG(e); if (state === "menu" || state === "over") { start(); if (e.pointerType !== "mouse") touchUsed = true; return; } if (e.pointerType !== "mouse") touchUsed = true; ptrs[e.pointerId] = hitBtn(p) || (e.pointerType === "mouse" ? "fire" : null); refresh(); try { cv.setPointerCapture(e.pointerId); } catch (_) {} });
+cv.addEventListener("pointermove", e => { if (!(e.pointerId in ptrs)) return; const b = hitBtn(toG(e)); if (b) { ptrs[e.pointerId] = b; refresh(); } });
+const up = e => { delete ptrs[e.pointerId]; refresh(); }; cv.addEventListener("pointerup", up); cv.addEventListener("pointercancel", up);
+})();
+</script>
+</body>
+</html>

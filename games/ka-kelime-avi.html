@@ -1,0 +1,166 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
+<title>Kelime Avı</title>
+<meta name="description" content="Harf tablosunda saklanan Türkçe kelimeleri bul. Hayvanlar, meyveler, uzay, meslekler ve daha fazlası. Parmağını ya da fareni kelimenin üstünde kaydır.">
+<meta name="kumbara-tur" content="Bulmaca">
+<meta name="kumbara-boyut" content="m">
+<style>
+  html,body{margin:0;height:100%;overflow:hidden;font-family:"Segoe UI",system-ui,sans-serif;user-select:none;-webkit-user-select:none;touch-action:none}
+  body{display:flex;align-items:center;justify-content:center;background:radial-gradient(circle at 50% 25%,#7be0c8,#0f5a4a)}
+  canvas{display:block;border-radius:18px;box-shadow:0 20px 50px rgba(0,0,0,.4);margin-top:34px}
+</style>
+<script>window.WG_ESC="addEventListener('keydown',function(e){if(e.code==='Escape'||e.key==='Escape'){try{parent.postMessage('wg-exit','*')}catch(_){}}},true);";addEventListener('keydown',function(e){if(e.code==='Escape'||e.key==='Escape'){try{parent.postMessage('wg-exit','*')}catch(_){}}},true);</script></head>
+<body>
+<canvas id="c"></canvas>
+<script>
+(() => {
+"use strict";
+const N = 11, CS = 44, GX = 30, GY = 128, W = N * CS + 60, H = GY + N * CS + 220;
+const cv = document.getElementById("c"), ctx = cv.getContext("2d");
+let K = 1, DPR = 1;
+function fit() {
+  DPR = Math.min(2, devicePixelRatio || 1);
+  K = Math.min((innerWidth - 16) / W, (innerHeight - 50) / H);
+  cv.width = W * K * DPR; cv.height = H * K * DPR; cv.style.width = W * K + "px"; cv.style.height = H * K + "px";
+}
+addEventListener("resize", fit); fit();
+let AC = null;
+function beep(f, d, type = "triangle", v = 0.04, slide = 0) {
+  if (!AC) return;
+  try { const o = AC.createOscillator(), g = AC.createGain(), t = AC.currentTime; o.type = type; o.frequency.setValueAtTime(f, t);
+    if (slide) o.frequency.exponentialRampToValueAtTime(Math.max(40, f + slide), t + d);
+    g.gain.setValueAtTime(v, t); g.gain.exponentialRampToValueAtTime(0.0001, t + d); o.connect(g); g.connect(AC.destination); o.start(t); o.stop(t + d); } catch (e) {}
+}
+const THEMES = {
+  "HAYVANLAR": ["ASLAN", "KAPLAN", "ZÜRAFA", "FİL", "KEDİ", "KÖPEK", "TAVŞAN", "PENGUEN", "YUNUS", "KARTAL", "AYI", "TİLKİ", "KURT", "ZEBRA", "MAYMUN", "KAPLUMBAĞA", "SİNCAP", "BAYKUŞ"],
+  "MEYVELER": ["ELMA", "ARMUT", "KİRAZ", "ÇİLEK", "MUZ", "KARPUZ", "KAVUN", "ÜZÜM", "ŞEFTALİ", "PORTAKAL", "LİMON", "İNCİR", "AYVA", "NAR", "ERİK", "MANDALİNA", "KAYISI", "VİŞNE"],
+  "RENKLER": ["KIRMIZI", "MAVİ", "YEŞİL", "SARI", "MOR", "PEMBE", "TURUNCU", "BEYAZ", "SİYAH", "GRİ", "KAHVE", "LACİVERT", "BORDO", "LİLA", "ALTIN", "GÜMÜŞ"],
+  "SPOR": ["FUTBOL", "BASKETBOL", "VOLEYBOL", "TENİS", "YÜZME", "GÜREŞ", "BOKS", "KAYAK", "OKÇULUK", "GOLF", "HENTBOL", "SATRANÇ", "BİSİKLET", "KOŞU", "JUDO", "KARATE"],
+  "OKUL": ["KALEM", "SİLGİ", "DEFTER", "KİTAP", "ÇANTA", "CETVEL", "TAHTA", "SINIF", "ÖĞRETMEN", "ÖDEV", "TEBEŞİR", "BOYA", "MAKAS", "ZİL", "TENEFFÜS", "SÖZLÜK"],
+  "UZAY": ["GÜNEŞ", "AY", "YILDIZ", "GEZEGEN", "ROKET", "MARS", "DÜNYA", "JÜPİTER", "SATÜRN", "GALAKSİ", "ASTRONOT", "METEOR", "UYDU", "VENÜS", "NEPTÜN", "TELESKOP"],
+  "MESLEKLER": ["DOKTOR", "POLİS", "AŞÇI", "PİLOT", "ÇİFTÇİ", "HEMŞİRE", "MÜHENDİS", "BERBER", "TERZİ", "AVUKAT", "İTFAİYECİ", "RESSAM", "MİMAR", "FIRINCI", "ŞOFÖR", "VETERİNER"],
+  "TAŞITLAR": ["ARABA", "OTOBÜS", "TREN", "UÇAK", "GEMİ", "BİSİKLET", "MOTOR", "KAMYON", "TAKSİ", "VAPUR", "HELİKOPTER", "METRO", "TRAMVAY", "KAYIK", "TRAKTÖR", "DENİZALTI"],
+  "MUTFAK": ["TENCERE", "TAVA", "KAŞIK", "ÇATAL", "BIÇAK", "TABAK", "BARDAK", "FIRIN", "OCAK", "ÇAYDANLIK", "KEPÇE", "SÜZGEÇ", "TEPSİ", "FİNCAN", "BUZDOLABI", "MİKSER"]
+};
+const ALPHA = "ABCÇDEFGĞHIİJKLMNOÖPRSŞTUÜVYZ";
+const HUES = ["#ff6b6b", "#ffb020", "#3ccf4e", "#2f8bff", "#b45cff", "#ff7ad9", "#00b8a9", "#ff8a1f", "#8bc34a", "#e11d2e"];
+const DIFF = [{ n: "KOLAY", dirs: [[1, 0], [0, 1]], words: 7 }, { n: "ORTA", dirs: [[1, 0], [0, 1], [1, 1], [1, -1]], words: 9 }, { n: "ZOR", dirs: [[1, 0], [0, 1], [1, 1], [1, -1], [-1, 0], [0, -1], [-1, -1], [-1, 1]], words: 11 }];
+let grid = [], words = [], theme = "", diff = 0, sel = null, found = [], state = "menu", t = 0, time = 0, hints = 3, hintCell = null, hintT = 0, flash = 0, lastThemes = [], bestTimes = {};
+try { bestTimes = JSON.parse(localStorage.getItem("kelime_best") || "{}"); } catch (e) {}
+function shuffle(a) { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; }
+function build() {
+  const names = Object.keys(THEMES).filter(n => !lastThemes.includes(n)); theme = names[Math.floor(Math.random() * names.length)];
+  lastThemes.push(theme); if (lastThemes.length > 4) lastThemes.shift();
+  const D = DIFF[diff];
+  for (let attempt = 0; attempt < 30; attempt++) {
+    grid = Array.from({ length: N }, () => Array(N).fill(""));
+    words = [];
+    const pool = shuffle(THEMES[theme].filter(w => w.length <= N)).slice(0, D.words + 4).sort((a, b) => b.length - a.length);
+    for (const w of pool) {
+      if (words.length >= D.words) break;
+      let ok = false;
+      for (let k = 0; k < 300 && !ok; k++) {
+        const [dx, dy] = D.dirs[Math.floor(Math.random() * D.dirs.length)];
+        const x0 = Math.floor(Math.random() * N), y0 = Math.floor(Math.random() * N), x1 = x0 + dx * (w.length - 1), y1 = y0 + dy * (w.length - 1);
+        if (x1 < 0 || x1 >= N || y1 < 0 || y1 >= N) continue;
+        let fits = true; for (let i = 0; i < w.length; i++) { const c = grid[y0 + dy * i][x0 + dx * i]; if (c && c !== w[i]) { fits = false; break; } }
+        if (!fits) continue;
+        const cells = []; for (let i = 0; i < w.length; i++) { grid[y0 + dy * i][x0 + dx * i] = w[i]; cells.push([x0 + dx * i, y0 + dy * i]); }
+        words.push({ w, cells, found: false, color: HUES[words.length % HUES.length] }); ok = true;
+      }
+    }
+    if (words.length >= D.words) break;
+  }
+  words.sort((a, b) => a.w.localeCompare(b.w, "tr"));
+  for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) if (!grid[y][x]) grid[y][x] = ALPHA[Math.floor(Math.random() * ALPHA.length)];
+}
+function start(d) {
+  try { AC = AC || new (window.AudioContext || window.webkitAudioContext)(); AC.resume && AC.resume(); } catch (e) {}
+  diff = d; build(); found = []; time = 0; hints = 3; hintCell = null; state = "play";
+}
+function cellAt(p) { const x = Math.floor((p.x - GX) / CS), y = Math.floor((p.y - GY) / CS); return x >= 0 && y >= 0 && x < N && y < N ? [x, y] : null; }
+function lineCells(a, b) {
+  let dx = b[0] - a[0], dy = b[1] - a[1];
+  const ax = Math.abs(dx), ay = Math.abs(dy);
+  if (ax > ay * 2) dy = 0; else if (ay > ax * 2) dx = 0; else { const m = Math.max(ax, ay); dx = Math.sign(dx) * m; dy = Math.sign(dy) * m; }
+  const len = Math.max(Math.abs(dx), Math.abs(dy)), sx = Math.sign(dx), sy = Math.sign(dy), out = [];
+  for (let i = 0; i <= len; i++) { const x = a[0] + sx * i, y = a[1] + sy * i; if (x < 0 || y < 0 || x >= N || y >= N) break; out.push([x, y]); }
+  return out;
+}
+function check(cells) {
+  const key = cells.map(c => c.join(",")).join("|"), rkey = cells.slice().reverse().map(c => c.join(",")).join("|");
+  for (const w of words) { if (w.found) continue; const k = w.cells.map(c => c.join(",")).join("|"); if (k === key || k === rkey) { w.found = true; found.push({ cells: w.cells, color: w.color }); flash = 0.6; [660, 880, 1046].forEach((f, i) => setTimeout(() => beep(f, 0.1, "triangle", 0.05), i * 70));
+    if (words.every(x => x.found)) { state = "win"; const k2 = DIFF[diff].n; if (!bestTimes[k2] || time < bestTimes[k2]) { bestTimes[k2] = Math.floor(time); try { localStorage.setItem("kelime_best", JSON.stringify(bestTimes)); } catch (e) {} } setTimeout(() => { [523, 659, 784, 1046].forEach((f, i) => setTimeout(() => beep(f, 0.15, "triangle", 0.05), i * 120)); }, 200); }
+    return true; } }
+  // aynı harfler başka yerde de olabilir: harf eşleşmesi yeterli
+  const s = cells.map(([x, y]) => grid[y][x]).join("");
+  for (const w of words) if (!w.found && (w.w === s || w.w === [...s].reverse().join(""))) { w.cells = cells; return check(cells); }
+  if (cells.length > 1) beep(200, 0.08, "sine", 0.03);
+  return false;
+}
+function hint() { if (state !== "play" || hints <= 0) return; const left = words.filter(w => !w.found); if (!left.length) return; const w = left[Math.floor(Math.random() * left.length)]; hintCell = w.cells[0]; hintT = 3; hints--; beep(880, 0.1, "sine", 0.04); }
+function update(dt) { t += dt; flash = Math.max(0, flash - dt); hintT = Math.max(0, hintT - dt); if (state === "play") time += dt; }
+function rr(x, y, w, h, r) { ctx.beginPath(); if (ctx.roundRect) ctx.roundRect(x, y, w, h, r); else ctx.rect(x, y, w, h); }
+function text(s, x, y, size, fill = "#fff", align = "center", st = "#0a3a30") { ctx.font = `900 ${size}px Segoe UI, sans-serif`; ctx.textAlign = align; ctx.lineJoin = "round"; ctx.strokeStyle = st; ctx.lineWidth = size / 5; ctx.strokeText(s, x, y); ctx.fillStyle = fill; ctx.fillText(s, x, y); }
+function capsule(cells, color, alpha) {
+  const a = cells[0], b = cells[cells.length - 1];
+  const ax = GX + a[0] * CS + CS / 2, ay = GY + a[1] * CS + CS / 2, bx = GX + b[0] * CS + CS / 2, by = GY + b[1] * CS + CS / 2;
+  ctx.globalAlpha = alpha; ctx.strokeStyle = color; ctx.lineCap = "round"; ctx.lineWidth = CS * 0.78; ctx.beginPath(); ctx.moveTo(ax, ay); ctx.lineTo(bx, by); ctx.stroke(); ctx.globalAlpha = 1;
+}
+const fmt = s => { s = Math.floor(s); return Math.floor(s / 60) + ":" + String(s % 60).padStart(2, "0"); };
+const BTN = [];
+function draw() {
+  ctx.setTransform(DPR * K, 0, 0, DPR * K, 0, 0);
+  const g = ctx.createLinearGradient(0, 0, 0, H); g.addColorStop(0, "#e6fff7"); g.addColorStop(1, "#b8f0de"); ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+  BTN.length = 0;
+  text("KELİME AVI", 30, 50, 30, "#ffd23f", "left");
+  if (state !== "menu") {
+    ctx.fillStyle = "#0f5a4a"; ctx.font = "900 18px Segoe UI, sans-serif"; ctx.textAlign = "left"; ctx.fillText("KONU: " + theme, 30, 86);
+    ctx.textAlign = "right"; ctx.font = "800 12px Segoe UI, sans-serif"; ctx.fillText(DIFF[diff].n + "  ·  " + fmt(time) + "  ·  " + words.filter(w => w.found).length + "/" + words.length, W - 30, 44);
+    rr(W - 150, 66, 120, 32, 16); ctx.fillStyle = hints ? "#ffd23f" : "#d6e9e2"; ctx.fill(); ctx.fillStyle = "#3a2400"; ctx.font = "800 13px Segoe UI, sans-serif"; ctx.textAlign = "center"; ctx.fillText("İPUCU (" + hints + ")", W - 90, 87); BTN.push({ x: W - 150, y: 66, w: 120, h: 32, id: "hint" });
+    rr(GX - 8, GY - 8, N * CS + 16, N * CS + 16, 16); ctx.fillStyle = "#fff"; ctx.fill(); ctx.strokeStyle = "#7bd3bc"; ctx.lineWidth = 3; ctx.stroke();
+    for (const f of found) capsule(f.cells, f.color, 0.45);
+    if (sel) capsule(sel.cells, "#ffd23f", 0.75);
+    if (hintCell && hintT > 0) { ctx.strokeStyle = `rgba(225,29,46,${0.5 + Math.sin(t * 10) * 0.5})`; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(GX + hintCell[0] * CS + CS / 2, GY + hintCell[1] * CS + CS / 2, CS * 0.42, 0, 6.29); ctx.stroke(); }
+    ctx.fillStyle = "#123c33"; ctx.font = "800 22px Segoe UI, sans-serif"; ctx.textAlign = "center";
+    for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) ctx.fillText(grid[y][x], GX + x * CS + CS / 2, GY + y * CS + CS / 2 + 8);
+    // kelime listesi
+    const ly = GY + N * CS + 34, cols = 3, cw = (W - 60) / cols;
+    words.forEach((w, i) => {
+      const x = 30 + (i % cols) * cw, y = ly + Math.floor(i / cols) * 34;
+      rr(x, y - 20, cw - 10, 28, 14); ctx.fillStyle = w.found ? w.color : "rgba(15,90,74,.1)"; ctx.globalAlpha = w.found ? 0.85 : 1; ctx.fill(); ctx.globalAlpha = 1;
+      ctx.fillStyle = w.found ? "#fff" : "#0f5a4a"; ctx.font = "900 15px Segoe UI, sans-serif"; ctx.textAlign = "center"; ctx.fillText(w.w, x + (cw - 10) / 2, y);
+      if (w.found) { ctx.strokeStyle = "#fff"; ctx.lineWidth = 2; ctx.beginPath(); const tw = ctx.measureText(w.w).width; ctx.moveTo(x + (cw - 10) / 2 - tw / 2 - 2, y - 5); ctx.lineTo(x + (cw - 10) / 2 + tw / 2 + 2, y - 5); ctx.stroke(); }
+    });
+  }
+  if (state !== "play") {
+    ctx.fillStyle = "rgba(230,255,247,.95)"; ctx.fillRect(0, 0, W, H);
+    let y0 = 330;
+    if (state === "menu") { text("KELİME", W / 2, 170, 64, "#ffd23f"); text("AVI", W / 2, 228, 54, "#fff"); ctx.fillStyle = "#0f5a4a"; ctx.font = "700 15px Segoe UI, sans-serif"; ctx.textAlign = "center"; ["Tabloda saklı kelimeleri bul.", "İlk harften son harfe parmağını ya da fareni kaydır.", "Zor seviyede kelimeler ters ve çapraz da yazılır."].forEach((l, i) => ctx.fillText(l, W / 2, 268 + i * 24)); y0 = 370; }
+    else { text("HEPSİNİ BULDUN!", W / 2, 200, 44, "#ffd23f"); ctx.fillStyle = "#0f5a4a"; ctx.font = "800 17px Segoe UI, sans-serif"; ctx.textAlign = "center"; ctx.fillText(theme + "  ·  " + DIFF[diff].n + "  ·  " + fmt(time), W / 2, 245); ctx.fillText("En iyi süre: " + fmt(bestTimes[DIFF[diff].n] || time), W / 2, 272); y0 = 340; }
+    ctx.fillStyle = "#0f5a4a"; ctx.font = "800 13px Segoe UI, sans-serif"; ctx.textAlign = "center"; ctx.fillText(state === "win" ? "YENİ BULMACA" : "ZORLUK SEÇ", W / 2, y0 - 14);
+    DIFF.forEach((d, i) => { const x = W / 2 - 120, y = y0 + i * 68; BTN.push({ x, y, w: 240, h: 54, id: "D" + i }); rr(x, y, 240, 54, 27); ctx.fillStyle = ["#ffd23f", "#3ccf4e", "#e11d2e"][i]; ctx.fill(); ctx.fillStyle = i === 0 ? "#3a2400" : "#fff"; ctx.font = "900 19px Segoe UI, sans-serif"; ctx.fillText(d.n, W / 2, y + 26); ctx.font = "700 11px Segoe UI, sans-serif"; ctx.fillText(d.words + " kelime" + (bestTimes[d.n] ? "  ·  en iyi " + fmt(bestTimes[d.n]) : ""), W / 2, y + 43); });
+  }
+}
+let last = performance.now();
+function loop(now) { const dt = Math.min(0.05, (now - last) / 1000); last = now; update(dt); draw(); requestAnimationFrame(loop); }
+requestAnimationFrame(loop);
+function toG(e) { const r = cv.getBoundingClientRect(); return { x: (e.clientX - r.left) / r.width * W, y: (e.clientY - r.top) / r.height * H }; }
+cv.addEventListener("pointerdown", e => {
+  const p = toG(e);
+  for (const b of BTN) if (p.x >= b.x && p.x <= b.x + b.w && p.y >= b.y && p.y <= b.y + b.h) { if (b.id === "hint") hint(); else start(+b.id[1]); return; }
+  if (state !== "play") return;
+  const c = cellAt(p); if (!c) return;
+  sel = { a: c, cells: [c] }; beep(700, 0.02, "sine", 0.02);
+  try { cv.setPointerCapture(e.pointerId); } catch (_) {}
+});
+cv.addEventListener("pointermove", e => { if (!sel) return; const c = cellAt(toG(e)); if (c) { const n = lineCells(sel.a, c); if (n.length !== sel.cells.length) beep(500 + n.length * 40, 0.02, "sine", 0.015); sel.cells = n; } });
+cv.addEventListener("pointerup", () => { if (!sel) return; check(sel.cells); sel = null; });
+addEventListener("keydown", e => { if (state !== "play" && ["Digit1", "Digit2", "Digit3"].includes(e.code)) start(+e.code[5] - 1); });
+})();
+</script>
+</body>
+</html>

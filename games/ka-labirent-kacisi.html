@@ -1,0 +1,324 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
+<title>Labirent Kaçışı</title>
+<meta name="description" content="Kumbara labirentte bütün altınları toplamalı. Hırsızlara yakalanma; büyük altını alınca hırsızlar korkar, sıra sende!">
+<meta name="kumbara-tur" content="Arcade">
+<meta name="kumbara-boyut" content="w">
+<style>
+  html,body{margin:0;height:100%;overflow:hidden;font-family:"Segoe UI",system-ui,sans-serif;user-select:none;-webkit-user-select:none;touch-action:none}
+  body{display:flex;align-items:center;justify-content:center;background:radial-gradient(circle at 50% 30%,#3a2a6a,#0d0820)}
+  canvas{display:block;border-radius:18px;box-shadow:0 20px 50px rgba(0,0,0,.5);margin-top:34px}
+</style>
+<script>window.WG_ESC="addEventListener('keydown',function(e){if(e.code==='Escape'||e.key==='Escape'){try{parent.postMessage('wg-exit','*')}catch(_){}}},true);";addEventListener('keydown',function(e){if(e.code==='Escape'||e.key==='Escape'){try{parent.postMessage('wg-exit','*')}catch(_){}}},true);</script></head>
+<body>
+<canvas id="c"></canvas>
+<script>
+(() => {
+"use strict";
+const MAP = [
+  "###################",
+  "#........#........#",
+  "#o##.###.#.###.##o#",
+  "#.................#",
+  "#.##.#.#####.#.##.#",
+  "#....#...#...#....#",
+  "####.### # ###.####",
+  "XXX#.#       #.#XXX",
+  "####.# ##-## #.####",
+  "    .  #GGG#  .    ",
+  "####.# ##### #.####",
+  "XXX#.#       #.#XXX",
+  "####.# ##### #.####",
+  "#........#........#",
+  "#.##.###.#.###.##.#",
+  "#o.#.....P.....#.o#",
+  "##.#.#.#####.#.#.##",
+  "#....#...#...#....#",
+  "#.######.#.######.#",
+  "#.................#",
+  "###################"
+];
+const COLS = 19, ROWS = 21, T = 26, OX = 13, OY = 58, W = COLS * T + 26, H = ROWS * T + 72;
+const cv = document.getElementById("c"), ctx = cv.getContext("2d");
+let K = 1, DPR = 1;
+function fit() {
+  DPR = Math.min(2, devicePixelRatio || 1);
+  K = Math.min((innerWidth - 16) / W, (innerHeight - 50) / H);
+  cv.width = W * K * DPR; cv.height = H * K * DPR; cv.style.width = W * K + "px"; cv.style.height = H * K + "px";
+}
+addEventListener("resize", fit); fit();
+let AC = null;
+function beep(f, d, type = "square", v = 0.03, slide = 0) {
+  if (!AC) return;
+  try { const o = AC.createOscillator(), g = AC.createGain(), t = AC.currentTime; o.type = type; o.frequency.setValueAtTime(f, t);
+    if (slide) o.frequency.exponentialRampToValueAtTime(Math.max(40, f + slide), t + d);
+    g.gain.setValueAtTime(v, t); g.gain.exponentialRampToValueAtTime(0.0001, t + d); o.connect(g); g.connect(AC.destination); o.start(t); o.stop(t + d); } catch (e) {}
+}
+const DIRS = { up: [0, -1], down: [0, 1], left: [-1, 0], right: [1, 0] };
+const OPP = { up: "down", down: "up", left: "right", right: "left" };
+const DOOR = { x: 9, y: 8 }, HOUSE = { x: 9, y: 9 }, OUT = { x: 9, y: 7 };
+let dots = [], player, ghosts = [], score = 0, best = 0, lives = 3, level = 1, state = "menu", stateT = 0, fright = 0, eatChain = 0;
+let modeT = 0, modeIdx = 0, t = 0, popups = [], totalDots = 0, wakka = 0, parts = [];
+try { best = +localStorage.getItem("labirent_best") || 0; } catch (e) {}
+const MODES = [["scatter", 7], ["chase", 20], ["scatter", 7], ["chase", 20], ["scatter", 5], ["chase", 1e9]];
+function cell(x, y) { if (y < 0 || y >= ROWS) return "#"; x = (x + COLS) % COLS; return MAP[y][x]; }
+function openFor(x, y, who) {
+  const c = cell(x, y);
+  if (c === "#" || c === "X") return false;
+  if (who === "p") return c !== "-" && c !== "G";
+  if (c === "-" || c === "G") return who.mode === "exit" || who.mode === "eyes" || who.mode === "house";
+  return true;
+}
+function resetDots() { dots = []; totalDots = 0; for (let y = 0; y < ROWS; y++) { dots.push([]); for (let x = 0; x < COLS; x++) { const c = MAP[y][x]; dots[y].push(c === "." ? 1 : c === "o" ? 2 : 0); if (dots[y][x]) totalDots++; } } }
+function dotsLeft() { let n = 0; for (const r of dots) for (const d of r) if (d) n++; return n; }
+const GDEF = [
+  { name: "Kırmızı", col: "#ff4757", x: 9, y: 7, release: 0, corner: { x: 17, y: -2 } },
+  { name: "Pembe", col: "#ff7ad9", x: 9, y: 9, release: 2.5, corner: { x: 1, y: -2 } },
+  { name: "Mavi", col: "#3ad6ff", x: 8, y: 9, release: 6, corner: { x: 18, y: 22 } },
+  { name: "Turuncu", col: "#ff9f1a", x: 10, y: 9, release: 10, corner: { x: 0, y: 22 } }
+];
+function resetActors() {
+  player = { cx: 9, cy: 15, dir: "left", want: "left", t: 0, moving: true, mouth: 0 };
+  ghosts = GDEF.map((g, i) => ({ ...g, cx: g.x, cy: g.y, dir: i === 0 ? "left" : "up", t: 0, mode: i === 0 ? "normal" : "house", wait: g.release * Math.max(0.4, 1 - (level - 1) * 0.15), bob: 0 }));
+  fright = 0; modeT = 0; modeIdx = 0;
+}
+function start() {
+  try { AC = AC || new (window.AudioContext || window.webkitAudioContext)(); AC.resume && AC.resume(); } catch (e) {}
+  score = 0; lives = 3; level = 1; resetDots(); resetActors(); state = "ready"; stateT = 1.6; popups = []; parts = [];
+}
+function pSpeed() { return Math.min(10, 7 + (level - 1) * 0.35); }
+function gSpeed(g) {
+  if (g.mode === "eyes") return 15;
+  if (g.mode === "house" || g.mode === "exit") return 4;
+  if (g.cy === 9 && (g.cx < 5 || g.cx > 13)) return 3.8;
+  if (g.mode === "fright") return 4.4;
+  return Math.min(9.6, 6.6 + (level - 1) * 0.4);
+}
+function pos(e) { const [dx, dy] = DIRS[e.dir]; let x = e.cx + dx * e.t, y = e.cy + dy * e.t; if (x < -0.5) x += COLS; if (x > COLS - 0.5) x -= COLS; return { x, y }; }
+function curMode() { return MODES[modeIdx][0]; }
+// Oyuncu hareketi
+function stepPlayer(dt) {
+  const p = player;
+  if (p.want === OPP[p.dir] && p.t > 0) { const [dx, dy] = DIRS[p.dir]; p.cx = (p.cx + dx + COLS) % COLS; p.cy += dy; p.t = 1 - p.t; p.dir = p.want; }
+  if (p.t === 0) {
+    const [wx, wy] = DIRS[p.want];
+    if (openFor(p.cx + wx, p.cy + wy, "p")) p.dir = p.want;
+    const [dx, dy] = DIRS[p.dir];
+    p.moving = openFor(p.cx + dx, p.cy + dy, "p");
+    if (!p.moving) return;
+  }
+  p.t += pSpeed() * dt;
+  while (p.t >= 1) {
+    const [dx, dy] = DIRS[p.dir]; p.cx = (p.cx + dx + COLS) % COLS; p.cy += dy; p.t -= 1;
+    eat(p.cx, p.cy);
+    const [wx, wy] = DIRS[p.want];
+    if (openFor(p.cx + wx, p.cy + wy, "p")) p.dir = p.want;
+    const [ndx, ndy] = DIRS[p.dir];
+    if (!openFor(p.cx + ndx, p.cy + ndy, "p")) { p.t = 0; p.moving = false; break; }
+  }
+  p.mouth += dt * 10;
+}
+function eat(x, y) {
+  const d = dots[y] && dots[y][x];
+  if (!d) return;
+  dots[y][x] = 0;
+  if (d === 1) { score += 10; wakka ^= 1; beep(wakka ? 520 : 390, 0.05, "triangle", 0.03); }
+  else {
+    score += 50; fright = Math.max(2, 7.5 - (level - 1) * 0.8); eatChain = 0;
+    for (const g of ghosts) if (g.mode === "normal" || g.mode === "fright") { g.mode = "fright"; if (g.t > 0) { const [dx, dy] = DIRS[g.dir]; g.cx = (g.cx + dx + COLS) % COLS; g.cy += dy; g.t = 1 - g.t; g.dir = OPP[g.dir]; } }
+    beep(200, 0.35, "sawtooth", 0.04, 400);
+  }
+  if (dotsLeft() === 0) { state = "clear"; stateT = 2.2; beep(660, 0.15, "triangle", 0.05); setTimeout(() => beep(880, 0.15, "triangle", 0.05), 150); setTimeout(() => beep(1175, 0.3, "triangle", 0.05), 300); }
+}
+function ghostTarget(g) {
+  const p = player, [dx, dy] = DIRS[p.dir];
+  if (g.mode === "eyes") return HOUSE;
+  if (g.mode === "exit") return g.cy > OUT.y ? (g.cx === 9 ? OUT : { x: 9, y: 9 }) : OUT;
+  if (curMode() === "scatter") return g.corner;
+  if (g.name === "Kırmızı") return { x: p.cx, y: p.cy };
+  if (g.name === "Pembe") return { x: p.cx + dx * 4, y: p.cy + dy * 4 };
+  if (g.name === "Mavi") { const r = ghosts[0], ax = p.cx + dx * 2, ay = p.cy + dy * 2; return { x: ax * 2 - r.cx, y: ay * 2 - r.cy }; }
+  const d = Math.hypot(g.cx - p.cx, g.cy - p.cy); return d > 7 ? { x: p.cx, y: p.cy } : g.corner;
+}
+function chooseDir(g) {
+  const opts = [];
+  for (const k of ["up", "left", "down", "right"]) { const [dx, dy] = DIRS[k]; if (openFor(g.cx + dx, g.cy + dy, g)) opts.push(k); }
+  let cand = g.mode === "exit" ? opts.slice() : opts.filter(k => k !== OPP[g.dir]); if (!cand.length) cand = opts; if (!cand.length) return g.dir;
+  // normal hırsızlar kapıdan içeri girmez
+  if (g.mode === "normal" || g.mode === "fright") cand = cand.filter(k => { const [dx, dy] = DIRS[k]; const c = cell(g.cx + dx, g.cy + dy); return c !== "-" && c !== "G"; }).concat([]);
+  if (!cand.length) cand = opts;
+  if (g.mode === "fright") return cand[Math.floor(Math.random() * cand.length)];
+  const tg = ghostTarget(g); let bestK = cand[0], bd = 1e9;
+  for (const k of cand) { const [dx, dy] = DIRS[k]; const d = (g.cx + dx - tg.x) ** 2 + (g.cy + dy - tg.y) ** 2; if (d < bd) { bd = d; bestK = k; } }
+  return bestK;
+}
+function stepGhost(g, dt) {
+  g.bob += dt * 8;
+  if (g.mode === "house") { g.wait -= dt; g.t = 0; if (g.wait <= 0) g.mode = "exit"; else return; }
+  if (g.t === 0) g.dir = chooseDir(g);
+  g.t += gSpeed(g) * dt;
+  while (g.t >= 1) {
+    const [dx, dy] = DIRS[g.dir]; g.cx = (g.cx + dx + COLS) % COLS; g.cy += dy; g.t -= 1;
+    if (g.mode === "exit" && g.cx === OUT.x && g.cy === OUT.y) { g.mode = "normal"; g.dir = "left"; }
+    if (g.mode === "eyes" && g.cx === HOUSE.x && g.cy === HOUSE.y) { g.mode = "exit"; }
+    g.dir = chooseDir(g);
+    const [ndx, ndy] = DIRS[g.dir]; if (!openFor(g.cx + ndx, g.cy + ndy, g)) { g.t = 0; break; }
+  }
+}
+function update(dt) {
+  t += dt;
+  for (const p of popups) p.t += dt; popups = popups.filter(p => p.t < 1);
+  for (const p of parts) { p.t += dt; p.x += p.vx * dt; p.y += p.vy * dt; } parts = parts.filter(p => p.t < p.life);
+  if (state === "ready") { stateT -= dt; if (stateT <= 0) state = "play"; return; }
+  if (state === "dying") { stateT -= dt; if (stateT <= 0) { if (lives <= 0) { state = "over"; if (score > best) { best = score; try { localStorage.setItem("labirent_best", best); } catch (e) {} } } else { resetActors(); state = "ready"; stateT = 1.4; } } return; }
+  if (state === "clear") { stateT -= dt; if (stateT <= 0) { level++; resetDots(); resetActors(); state = "ready"; stateT = 1.6; } return; }
+  if (state !== "play") return;
+  if (fright > 0) { fright -= dt; if (fright <= 0) { fright = 0; for (const g of ghosts) if (g.mode === "fright") g.mode = "normal"; } }
+  else { modeT += dt; if (modeT >= MODES[modeIdx][1] && modeIdx < MODES.length - 1) { modeT = 0; modeIdx++; for (const g of ghosts) if (g.mode === "normal" && g.t > 0) { const [dx, dy] = DIRS[g.dir]; g.cx = (g.cx + dx + COLS) % COLS; g.cy += dy; g.t = 1 - g.t; g.dir = OPP[g.dir]; } } }
+  stepPlayer(dt);
+  if (state !== "play") return;
+  for (const g of ghosts) stepGhost(g, dt);
+  const pp = pos(player);
+  for (const g of ghosts) {
+    const gp = pos(g); let dx = Math.abs(gp.x - pp.x); dx = Math.min(dx, COLS - dx);
+    if (dx < 0.6 && Math.abs(gp.y - pp.y) < 0.6) {
+      if (g.mode === "fright") {
+        g.mode = "eyes"; const pts = 200 * Math.pow(2, eatChain++); score += pts; popups.push({ x: gp.x, y: gp.y, s: String(pts), t: 0 });
+        beep(300, 0.25, "square", 0.04, 900);
+      } else if (g.mode === "normal") {
+        state = "dying"; stateT = 1.6; lives--;
+        for (let i = 0; i < 30; i++) { const a = Math.random() * 6.28, s = 40 + Math.random() * 160; parts.push({ x: OX + (pp.x + 0.5) * T, y: OY + (pp.y + 0.5) * T, vx: Math.cos(a) * s, vy: Math.sin(a) * s, t: 0, life: 0.6 + Math.random() * 0.6, c: i % 2 ? "#ffd23f" : "#ff9fb2" }); }
+        beep(500, 1.0, "sawtooth", 0.05, -440);
+        return;
+      }
+    }
+  }
+}
+// Çizim
+function rr(x, y, w, h, r) { ctx.beginPath(); if (ctx.roundRect) ctx.roundRect(x, y, w, h, r); else ctx.rect(x, y, w, h); }
+function text(s, x, y, size, fill = "#fff", align = "center") { ctx.font = `900 ${size}px Segoe UI, sans-serif`; ctx.textAlign = align; ctx.lineJoin = "round"; ctx.strokeStyle = "#120a26"; ctx.lineWidth = size / 5; ctx.strokeText(s, x, y); ctx.fillStyle = fill; ctx.fillText(s, x, y); }
+let wallCanvas = null;
+function buildWalls() {
+  wallCanvas = document.createElement("canvas"); wallCanvas.width = COLS * T * 2; wallCanvas.height = ROWS * T * 2;
+  const c = wallCanvas.getContext("2d"); c.scale(2, 2);
+  const isW = (x, y) => { const ch = cell(x, y); return ch === "#" && !(x < 0 || x >= COLS); };
+  for (let y = 0; y < ROWS; y++) for (let x = 0; x < COLS; x++) if (MAP[y][x] === "#") {
+    c.fillStyle = "#5b3fc4"; const px = x * T, py = y * T, m = 4;
+    const l = x > 0 && isW(x - 1, y), r = x < COLS - 1 && isW(x + 1, y), u = isW(x, y - 1), d = isW(x, y + 1);
+    c.beginPath(); const x0 = px + (l ? 0 : m), x1 = px + T - (r ? 0 : m), y0 = py + (u ? 0 : m), y1 = py + T - (d ? 0 : m);
+    if (c.roundRect) c.roundRect(x0, y0, x1 - x0, y1 - y0, [(!l && !u) ? 7 : 0, (!r && !u) ? 7 : 0, (!r && !d) ? 7 : 0, (!l && !d) ? 7 : 0]); else c.rect(x0, y0, x1 - x0, y1 - y0);
+    c.fill();
+  }
+  // üst ışık
+  c.globalCompositeOperation = "source-atop"; const g = c.createLinearGradient(0, 0, 0, ROWS * T); g.addColorStop(0, "rgba(255,255,255,.12)"); g.addColorStop(1, "rgba(0,0,0,.15)"); c.fillStyle = g; c.fillRect(0, 0, COLS * T, ROWS * T);
+  c.globalCompositeOperation = "source-over";
+  c.fillStyle = "#ffd23f"; c.fillRect(DOOR.x * T + 2, DOOR.y * T + T / 2 - 2, T - 4, 4);
+}
+function drawPig(x, y, dir, mouth, scale = 1, alpha = 1) {
+  ctx.save(); ctx.translate(x, y); ctx.globalAlpha = alpha; ctx.scale(scale, scale);
+  const flip = dir === "left" ? -1 : 1;
+  ctx.scale(flip, 1); if (dir === "up") ctx.rotate(0);
+  // gövde
+  ctx.fillStyle = "#ffd23f"; ctx.beginPath(); ctx.ellipse(0, 1, 11, 10, 0, 0, 6.29); ctx.fill();
+  ctx.strokeStyle = "#b77900"; ctx.lineWidth = 1.5; ctx.stroke();
+  // bacaklar
+  const step = Math.sin(mouth) * 1.5; ctx.fillStyle = "#e0a800"; ctx.fillRect(-7, 8 + step * 0.3, 3, 3); ctx.fillRect(4, 8 - step * 0.3, 3, 3);
+  // kulak
+  ctx.fillStyle = "#f2b400"; ctx.beginPath(); ctx.moveTo(-2, -8); ctx.lineTo(3, -13); ctx.lineTo(5, -7); ctx.fill();
+  // burun
+  ctx.fillStyle = "#ff9fb2"; ctx.beginPath(); ctx.ellipse(10, 2, 3.5, 4.5, 0, 0, 6.29); ctx.fill();
+  ctx.fillStyle = "#c2566e"; ctx.fillRect(9.5, 0, 1.2, 1.6); ctx.fillRect(9.5, 3, 1.2, 1.6);
+  // göz
+  ctx.fillStyle = "#3a2400"; ctx.beginPath(); ctx.arc(4, -3, 1.8, 0, 6.29); ctx.fill();
+  // para yuvası
+  ctx.fillStyle = "#3a2400"; ctx.fillRect(-5, -9.5, 6, 1.6);
+  ctx.restore(); ctx.globalAlpha = 1;
+}
+function drawThief(g, x, y) {
+  const fr = g.mode === "fright", eyes = g.mode === "eyes";
+  ctx.save(); ctx.translate(x, y + Math.sin(g.bob) * 1);
+  if (!eyes) {
+    let col = g.col;
+    if (fr) col = fright < 2 && Math.floor(t * 6) % 2 ? "#f5f7fb" : "#3a4aa8";
+    if (fr) ctx.translate(Math.sin(t * 40) * 0.8, 0);
+    ctx.fillStyle = col; ctx.beginPath(); ctx.arc(0, 0, 11, Math.PI, 0); ctx.lineTo(11, 10);
+    for (let i = 0; i < 4; i++) ctx.lineTo(11 - (i + 0.5) * 5.5, 10 - ((i + Math.floor(t * 8)) % 2 ? 0 : 3)), ctx.lineTo(11 - (i + 1) * 5.5, 10);
+    ctx.closePath(); ctx.fill();
+    // bere
+    ctx.fillStyle = fr ? "#26307a" : "#1d1d2a"; ctx.beginPath(); ctx.arc(0, -4, 11, Math.PI * 1.08, -Math.PI * 0.08); ctx.fill(); ctx.beginPath(); ctx.arc(0, -15, 2.5, 0, 6.29); ctx.fill();
+  }
+  // maske + gözler
+  const [dx, dy] = DIRS[g.dir];
+  if (!fr) { ctx.fillStyle = "#111"; rr(-11, -3, 22, 7, 3); ctx.fill(); }
+  ctx.fillStyle = fr ? "#ffd23f" : "#fff"; ctx.beginPath(); ctx.arc(-4.5, 0.5, 3, 0, 6.29); ctx.arc(4.5, 0.5, 3, 0, 6.29); ctx.fill();
+  if (!fr) { ctx.fillStyle = "#1b4dff"; ctx.beginPath(); ctx.arc(-4.5 + dx * 1.4, 0.5 + dy * 1.4, 1.5, 0, 6.29); ctx.arc(4.5 + dx * 1.4, 0.5 + dy * 1.4, 1.5, 0, 6.29); ctx.fill(); }
+  if (fr) { ctx.strokeStyle = "#ffd23f"; ctx.lineWidth = 1.4; ctx.beginPath(); for (let i = 0; i < 5; i++) ctx.lineTo(-6 + i * 3, 6 + (i % 2) * 2); ctx.stroke(); }
+  ctx.restore();
+}
+function draw() {
+  ctx.setTransform(DPR * K, 0, 0, DPR * K, 0, 0);
+  ctx.fillStyle = "#130c2c"; ctx.fillRect(0, 0, W, H);
+  if (!wallCanvas) buildWalls();
+  const flash = state === "clear" && Math.floor(stateT * 5) % 2;
+  ctx.save(); if (flash) ctx.filter = "brightness(1.8)"; ctx.drawImage(wallCanvas, OX, OY, COLS * T, ROWS * T); ctx.restore();
+  // altınlar
+  for (let y = 0; y < ROWS; y++) for (let x = 0; x < COLS; x++) {
+    const d = dots[y] && dots[y][x]; if (!d) continue;
+    const px = OX + x * T + T / 2, py = OY + y * T + T / 2;
+    if (d === 1) { ctx.fillStyle = "#ffd23f"; ctx.beginPath(); ctx.arc(px, py, 3, 0, 6.29); ctx.fill(); }
+    else { const s = 1 + Math.sin(t * 6) * 0.12; ctx.fillStyle = "#ffb000"; ctx.beginPath(); ctx.arc(px, py, 8 * s, 0, 6.29); ctx.fill(); ctx.fillStyle = "#ffe27a"; ctx.beginPath(); ctx.arc(px, py, 5.5 * s, 0, 6.29); ctx.fill(); ctx.fillStyle = "#b77900"; ctx.font = "900 8px Segoe UI"; ctx.textAlign = "center"; ctx.fillText("K", px, py + 3); }
+  }
+  if (player && state !== "menu") {
+    const pp = pos(player);
+    if (state !== "dying") drawPig(OX + (pp.x + 0.5) * T, OY + (pp.y + 0.5) * T, player.dir, player.moving ? player.mouth : 0);
+    else { const k = Math.max(0, stateT / 1.6); drawPig(OX + (pp.x + 0.5) * T, OY + (pp.y + 0.5) * T, player.dir, 0, 0.4 + k * 0.6, k); }
+    if (state !== "dying" && state !== "clear") for (const g of ghosts) { const gp = pos(g); drawThief(g, OX + (gp.x + 0.5) * T, OY + (gp.y + 0.5) * T); }
+  }
+  for (const p of parts) { ctx.globalAlpha = Math.max(0, 1 - p.t / p.life); ctx.fillStyle = p.c; ctx.fillRect(p.x - 2, p.y - 2, 4, 4); } ctx.globalAlpha = 1;
+  for (const p of popups) { ctx.globalAlpha = 1 - p.t; text(p.s, OX + (p.x + 0.5) * T, OY + (p.y + 0.5) * T - p.t * 20, 14, "#3ad6ff"); } ctx.globalAlpha = 1;
+  // gösterge
+  ctx.fillStyle = "#c9bbff"; ctx.font = "800 11px Segoe UI, sans-serif"; ctx.textAlign = "left"; ctx.fillText("PUAN", 18, 20); text(String(score), 18, 45, 22, "#ffd23f", "left");
+  ctx.textAlign = "center"; ctx.fillStyle = "#c9bbff"; ctx.font = "800 11px Segoe UI, sans-serif"; ctx.fillText("SEVİYE", W / 2, 20); text(String(level), W / 2, 45, 22, "#fff");
+  ctx.textAlign = "right"; ctx.fillStyle = "#c9bbff"; ctx.font = "800 11px Segoe UI, sans-serif"; ctx.fillText("EN İYİ " + best, W - 18, 20);
+  for (let i = 0; i < lives; i++) drawPig(W - 26 - i * 28, 38, "left", 0, 0.85);
+  if (state === "ready") text(level > 1 && stateT > 1.2 ? "SEVİYE " + level : "HAZIR!", W / 2, OY + 11.75 * T, 22, "#ffd23f");
+  if (state === "clear") text("TEBRİKLER!", W / 2, OY + 11.75 * T, 22, "#ffd23f");
+  if (state === "menu" || state === "over") {
+    ctx.fillStyle = "rgba(10,6,28,.74)"; ctx.fillRect(0, 0, W, H);
+    if (state === "menu") {
+      text("LABİRENT", W / 2, 150, 54, "#ffd23f"); text("KAÇIŞI", W / 2, 205, 44, "#fff");
+      drawPig(W / 2 - 60, 250, "right", 0, 2); drawThief({ col: "#ff4757", mode: "normal", dir: "left", bob: 0 }, W / 2 + 60, 250);
+      ctx.fillStyle = "#e7e0ff"; ctx.font = "700 15px Segoe UI, sans-serif"; ctx.textAlign = "center";
+      ["Yön tuşları, WASD ya da parmağını kaydır.", "Kumbara bütün altınları toplamalı.", "Hırsızlara yakalanma! Büyük altını alınca", "hırsızlar korkar, onları yakalarsan bonus kazanırsın."].forEach((l, i) => ctx.fillText(l, W / 2, 305 + i * 26));
+    } else {
+      text("YAKALANDIN", W / 2, 200, 46, "#ffd23f"); text(String(score), W / 2, 275, 64, "#fff");
+      ctx.fillStyle = "#e7e0ff"; ctx.font = "800 16px Segoe UI, sans-serif"; ctx.textAlign = "center"; ctx.fillText("Seviye " + level + "  ·  En iyi: " + best, W / 2, 315);
+    }
+    rr(W / 2 - 110, 420, 220, 56, 28); ctx.fillStyle = "#ffd23f"; ctx.fill();
+    ctx.fillStyle = "#3a2400"; ctx.font = "900 20px Segoe UI, sans-serif"; ctx.textAlign = "center"; ctx.fillText(state === "menu" ? "BAŞLA" : "TEKRAR OYNA", W / 2, 455);
+  }
+}
+let last = performance.now();
+function loop(now) { const dt = Math.min(0.033, (now - last) / 1000); last = now; update(dt); draw(); requestAnimationFrame(loop); }
+requestAnimationFrame(loop);
+const KEYS = { ArrowUp: "up", KeyW: "up", ArrowDown: "down", KeyS: "down", ArrowLeft: "left", KeyA: "left", ArrowRight: "right", KeyD: "right" };
+addEventListener("keydown", e => {
+  if (KEYS[e.code] || e.code === "Space") e.preventDefault();
+  if (state === "menu" || state === "over") { if (e.code === "Space" || e.code === "Enter") start(); return; }
+  if (KEYS[e.code] && player) player.want = KEYS[e.code];
+});
+function toG(e) { const r = cv.getBoundingClientRect(); return { x: (e.clientX - r.left) / r.width * W, y: (e.clientY - r.top) / r.height * H }; }
+let sw = null;
+cv.addEventListener("pointerdown", e => { if (state === "menu" || state === "over") { start(); return; } sw = toG(e); try { cv.setPointerCapture(e.pointerId); } catch (_) {} });
+cv.addEventListener("pointermove", e => {
+  if (!sw || !player) return; const p = toG(e), dx = p.x - sw.x, dy = p.y - sw.y;
+  if (Math.hypot(dx, dy) > 18) { player.want = Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? "right" : "left") : (dy > 0 ? "down" : "up"); sw = p; }
+});
+cv.addEventListener("pointerup", () => { sw = null; });
+})();
+</script>
+</body>
+</html>

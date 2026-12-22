@@ -1,0 +1,449 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
+<title>Kule Savunma</title>
+<meta name="description" content="Zombi dalgalarına karşı yol kenarına okçu, topçu, buz ve şimşek kuleleri diz. Kuleleri yükselt, 20 dalgayı atlat.">
+<meta name="kumbara-tur" content="Strateji">
+<meta name="kumbara-boyut" content="m">
+<style>
+  html,body{margin:0;height:100%;overflow:hidden;background:#1b2a14;font-family:"Segoe UI",system-ui,sans-serif;color:#fff;user-select:none;-webkit-user-select:none;touch-action:none}
+  body{display:flex;flex-direction:column;align-items:center;justify-content:center;background:radial-gradient(circle at 50% 30%,#2f4a22,#141f0e)}
+  #top{display:flex;gap:8px;align-items:center;justify-content:center;margin:44px 0 8px;flex-wrap:wrap}
+  .pill{background:rgba(0,0,0,.35);border-radius:999px;padding:7px 14px;font-weight:800;font-size:14px}
+  .pill b{color:#ffd23f;font-size:17px;margin-left:4px}
+  .btn{border:0;border-radius:999px;padding:8px 14px;font:800 13px "Segoe UI",sans-serif;cursor:pointer;background:#ffd23f;color:#3a1a00;box-shadow:0 3px 0 #b38600}
+  .btn.gray{background:#3d4a34;color:#fff;box-shadow:0 3px 0 #222}
+  .btn:disabled{opacity:.45;cursor:default}
+  #wrap{position:relative;border-radius:16px;overflow:hidden;box-shadow:0 18px 40px rgba(0,0,0,.45)}
+  canvas{display:block}
+  #bar{display:flex;gap:8px;margin-top:10px;align-items:stretch;flex-wrap:wrap;justify-content:center;max-width:96vw}
+  .tw{border:3px solid transparent;border-radius:14px;padding:6px 10px;background:rgba(0,0,0,.35);color:#fff;cursor:pointer;font:inherit;text-align:left;min-width:108px}
+  .tw b{display:block;font-size:14px}.tw small{color:#ffd23f;font-weight:800;font-size:12px}
+  .tw.on{border-color:#ffd23f;background:rgba(255,210,63,.18)}
+  .tw:disabled{opacity:.4;cursor:default}
+  .tw i{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:6px;vertical-align:-1px}
+  #info{display:none;align-items:center;gap:10px;background:rgba(0,0,0,.45);border-radius:14px;padding:6px 12px;font-size:13px}
+  #info.on{display:flex}
+  .scr{position:absolute;inset:0;display:none;flex-direction:column;align-items:center;justify-content:center;background:rgba(14,22,10,.84);text-align:center;padding:16px;box-sizing:border-box}
+  .scr.on{display:flex}
+  h1{margin:0;font-size:48px;font-weight:900;letter-spacing:2px;color:#ffd23f;-webkit-text-stroke:2px #2a0b0d;text-shadow:0 5px 0 #2a0b0d}
+  h2{margin:0 0 6px;font-size:32px;font-weight:900}
+  p{margin:5px 0;color:#dbe8cf;font-size:14px;max-width:480px;line-height:1.5}
+  .opts{display:flex;gap:8px;flex-wrap:wrap;justify-content:center;margin-top:8px}
+  .opt{border:3px solid transparent;border-radius:14px;padding:8px 14px;font:800 14px "Segoe UI",sans-serif;cursor:pointer;background:rgba(255,255,255,.12);color:#fff}
+  .opt.on{border-color:#ffd23f;background:rgba(255,210,63,.18)}
+  .go{margin-top:16px;border:0;border-radius:999px;padding:14px 36px;font:900 18px "Segoe UI",sans-serif;letter-spacing:1px;cursor:pointer;background:#ffd23f;color:#3a1a00;box-shadow:0 5px 0 #b38600}
+</style>
+<script>window.WG_ESC="addEventListener('keydown',function(e){if(e.code==='Escape'||e.key==='Escape'){try{parent.postMessage('wg-exit','*')}catch(_){}}},true);";addEventListener('keydown',function(e){if(e.code==='Escape'||e.key==='Escape'){try{parent.postMessage('wg-exit','*')}catch(_){}}},true);</script></head>
+<body>
+<div id="top">
+  <div class="pill">Dalga<b id="hW">0/20</b></div>
+  <div class="pill">Can<b id="hL" style="color:#ff6b81">20</b></div>
+  <div class="pill">Altın<b id="hG">150</b></div>
+  <button class="btn" id="bWave">Dalgayı başlat</button>
+  <button class="btn gray" id="bSpeed">Hız x1</button>
+  <button class="btn gray" id="bAuto">Otomatik: Kapalı</button>
+  <button class="btn gray" id="bPause">Duraklat</button>
+</div>
+<div id="wrap">
+  <canvas id="c"></canvas>
+  <div class="scr on" id="startScr">
+    <h1>KULE SAVUNMA</h1>
+    <p>Zombiler yoldan köyüne doğru geliyor. Yol kenarındaki çimenlere kule kur, kuleleri yükselt ve 20 dalga boyunca köyünü koru!</p>
+    <p style="font-size:13px">Aşağıdan bir kule seç, sonra çimene tıkla. Kurulu bir kuleye tıklayınca yükseltip satabilirsin. Kısayollar: 1-4 kule, Boşluk dalga başlat.</p>
+    <div class="opts" id="maps"><button class="opt on" data-m="0">Orman Yolu</button><button class="opt" data-m="1">Kıvrımlı Vadi</button></div>
+    <div class="opts" id="diffs"><button class="opt" data-d="0">Kolay</button><button class="opt on" data-d="1">Normal</button><button class="opt" data-d="2">Zor</button></div>
+    <button class="go" id="go">SAVUNMAYA BAŞLA</button>
+  </div>
+  <div class="scr" id="endScr"><h2 id="endT"></h2><p id="endP"></p><button class="go" id="again">TEKRAR OYNA</button><button class="opt" id="endless" style="margin-top:10px;display:none">Sonsuz modda devam et</button></div>
+</div>
+<div id="bar">
+  <button class="tw" data-t="okcu"><b><i style="background:#c08a4a"></i>Okçu [1]</b><small>50 altın</small></button>
+  <button class="tw" data-t="topcu"><b><i style="background:#555"></i>Topçu [2]</b><small>80 altın</small></button>
+  <button class="tw" data-t="buz"><b><i style="background:#7fd8ff"></i>Buz [3]</b><small>70 altın</small></button>
+  <button class="tw" data-t="simsek"><b><i style="background:#c79bff"></i>Şimşek [4]</b><small>120 altın</small></button>
+  <div id="info"><span id="infoT"></span><button class="btn" id="bUp">Yükselt</button><button class="btn gray" id="bSell">Sat</button></div>
+</div>
+
+<script>
+(() => {
+"use strict";
+const C = 16, R = 10, T = 50, W = C * T, H = R * T;
+const $ = id => document.getElementById(id);
+const cv = $("c"), ctx = cv.getContext("2d");
+let K = 1, DPR = 1;
+function fit() {
+  DPR = Math.min(2, devicePixelRatio || 1);
+  K = Math.min((innerWidth - 20) / W, (innerHeight - 190) / H);
+  cv.width = W * K * DPR; cv.height = H * K * DPR; cv.style.width = W * K + "px"; cv.style.height = H * K + "px";
+}
+addEventListener("resize", fit); fit();
+const rand = (a, b) => a + Math.random() * (b - a);
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+
+let AC = null;
+function beep(f, d, type = "square", v = 0.03, slide = 0) {
+  if (!AC) return;
+  try { const o = AC.createOscillator(), g = AC.createGain(), t = AC.currentTime; o.type = type; o.frequency.setValueAtTime(f, t);
+    if (slide) o.frequency.exponentialRampToValueAtTime(Math.max(40, f + slide), t + d);
+    g.gain.setValueAtTime(v, t); g.gain.exponentialRampToValueAtTime(0.0001, t + d); o.connect(g); g.connect(AC.destination); o.start(t); o.stop(t + d); } catch (e) {}
+}
+let sndT = 0;
+function sfx(f, d, type, v, slide) { const n = performance.now(); if (n - sndT < 40) return; sndT = n; beep(f, d, type, v, slide); }
+
+// ---------- haritalar ----------
+const MAPS = [
+  [[-1, 2], [3, 2], [3, 7], [8, 7], [8, 2], [12, 2], [12, 8], [16, 8]],
+  [[-1, 5], [2, 5], [2, 1], [6, 1], [6, 8], [10, 8], [10, 3], [13, 3], [13, 6], [16, 6]]
+];
+let mapI = 0, diff = 1, path, pathSet, pathLen, deco;
+function buildMap() {
+  const wp = MAPS[mapI]; pathSet = new Set(); path = [];
+  for (let i = 0; i < wp.length; i++) path.push({ x: wp[i][0] * T + T / 2, y: wp[i][1] * T + T / 2 });
+  for (let i = 0; i < wp.length - 1; i++) {
+    let [x, y] = wp[i]; const [x2, y2] = wp[i + 1];
+    while (true) { if (x >= 0 && x < C) pathSet.add(x + "," + y); if (x === x2 && y === y2) break; x += Math.sign(x2 - x); y += Math.sign(y2 - y); }
+  }
+  pathLen = 0; for (let i = 1; i < path.length; i++) pathLen += Math.hypot(path[i].x - path[i - 1].x, path[i].y - path[i - 1].y);
+  deco = []; for (let i = 0; i < 40; i++) { const x = Math.random() * C | 0, y = Math.random() * R | 0; if (!pathSet.has(x + "," + y)) deco.push({ x: x * T + rand(8, 42), y: y * T + rand(8, 42), k: Math.random() < 0.6 ? "flower" : "stone", c: ["#ffd23f", "#ff8fd8", "#fff"][Math.random() * 3 | 0] }); }
+}
+function posAt(d) {
+  let acc = 0;
+  for (let i = 1; i < path.length; i++) {
+    const a = path[i - 1], b = path[i], l = Math.hypot(b.x - a.x, b.y - a.y);
+    if (acc + l >= d) { const t = (d - acc) / l; return { x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t, dir: Math.atan2(b.y - a.y, b.x - a.x) }; }
+    acc += l;
+  }
+  const e = path[path.length - 1]; return { x: e.x, y: e.y, dir: 0 };
+}
+
+// ---------- kuleler ----------
+const TW = {
+  okcu:   { name: "Okçu",   cost: 50,  up: [45, 80],   range: [125, 140, 160], rate: [1.25, 1.5, 1.9], dmg: [12, 19, 30], col: "#c08a4a" },
+  topcu:  { name: "Topçu",  cost: 80,  up: [70, 120],  range: [110, 120, 135], rate: [0.6, 0.7, 0.8],  dmg: [28, 45, 70], splash: [48, 56, 66], col: "#555" },
+  buz:    { name: "Buz",    cost: 70,  up: [55, 95],   range: [105, 115, 130], rate: [1.1, 1.3, 1.5],  dmg: [4, 7, 11], slow: [0.45, 0.55, 0.65], col: "#7fd8ff" },
+  simsek: { name: "Şimşek", cost: 120, up: [100, 160], range: [115, 125, 140], rate: [0.8, 0.95, 1.1], dmg: [22, 34, 52], chain: [3, 4, 6], col: "#c79bff" }
+};
+const ENEMY = {
+  zombi:   { hp: 40,  sp: 40, gold: 5,  r: 11, col: "#6dbb4a", shirt: "#7d5c49" },
+  kosucu:  { hp: 24,  sp: 82, gold: 6,  r: 9,  col: "#b6d94c", shirt: "#7a6a8f" },
+  zirhli:  { hp: 110, sp: 28, gold: 12, r: 14, col: "#4e7d3a", shirt: "#8a8f98", armor: 5 },
+  sisko:   { hp: 85,  sp: 33, gold: 10, r: 15, col: "#a4b84a", shirt: "#c98b4a", split: true },
+  yavru:   { hp: 16,  sp: 62, gold: 2,  r: 7,  col: "#b6d94c", shirt: "#c98b4a" },
+  dev:     { hp: 1400, sp: 22, gold: 150, r: 24, col: "#3f6b2e", shirt: "#3a2a22", armor: 8, boss: true }
+};
+const MAXW = 20;
+let state = "menu", gold = 0, lives = 20, wave = 0, towers = [], enemies = [], shots = [], fx = [], spawnQ = [], spawnT, waveOn, speed = 1, auto = false, paused = false, build = null, sel = null, hover = null, endless = false, autoT = 0;
+
+function scale(n) { return (1 + (n - 1) * 0.2 + (n - 1) * (n - 1) * 0.012) * [0.8, 1, 1.25][diff]; }
+function waveList(n) {
+  const q = [], add = (t, k, gap) => { for (let i = 0; i < k; i++) q.push({ t, gap }); };
+  const g = Math.max(0.42, 0.95 - n * 0.025);
+  add("zombi", 5 + Math.floor(n * 1.4), g);
+  if (n >= 3) add("kosucu", 2 + Math.floor(n * 0.9), g * 0.7);
+  if (n >= 5) add("zirhli", 1 + Math.floor((n - 4) * 0.6), g * 1.3);
+  if (n >= 7) add("sisko", 1 + Math.floor((n - 6) * 0.5), g * 1.2);
+  if (n % 10 === 0) q.push({ t: "dev", gap: 2 });
+  if (n > 3) for (let i = q.length - 1; i > 0; i--) { const j = Math.random() * (i + 1) | 0; if (q[i].t !== "dev" && q[j].t !== "dev") [q[i], q[j]] = [q[j], q[i]]; }
+  return q;
+}
+
+function start() {
+  try { AC = AC || new (window.AudioContext || window.webkitAudioContext)(); AC.resume && AC.resume(); } catch (e) {}
+  buildMap();
+  gold = [200, 160, 140][diff]; lives = 20; wave = 0; towers = []; enemies = []; shots = []; fx = []; spawnQ = []; waveOn = false; build = null; sel = null; endless = false; paused = false;
+  state = "play"; ["startScr", "endScr"].forEach(id => $(id).classList.remove("on")); ui();
+}
+function startWave() {
+  if (state !== "play" || waveOn) return;
+  if (wave >= MAXW && !endless) return;
+  wave++; spawnQ = waveList(wave); spawnT = 0.3; waveOn = true;
+  beep(330, 0.15, "triangle", 0.05); setTimeout(() => beep(440, 0.2, "triangle", 0.05), 120);
+  if (wave % 10 === 0) floatText(W / 2, H / 2, "DEV ZOMBİ GELİYOR!", "#ff6b6b", 2);
+  ui();
+}
+function spawn(t) {
+  const E = ENEMY[t], s = scale(wave);
+  enemies.push({ t, d: 0, hp: E.hp * s, max: E.hp * s, sp: E.sp * (1 + Math.min(0.35, wave * 0.012)), r: E.r, slowT: 0, slowK: 0, walk: rand(0, 6), x: path[0].x, y: path[0].y, dir: 0 });
+}
+function floatText(x, y, text, col, life = 1) { fx.push({ k: "txt", x, y, text, col, t: 0, life }); }
+
+function canBuild(cx, cy) { return cx >= 0 && cy >= 0 && cx < C && cy < R && !pathSet.has(cx + "," + cy) && !towers.some(t => t.cx === cx && t.cy === cy); }
+function place(cx, cy) {
+  const D = TW[build]; if (!canBuild(cx, cy) || gold < D.cost) { beep(150, 0.1, "square", 0.03); return; }
+  gold -= D.cost;
+  towers.push({ type: build, cx, cy, x: cx * T + T / 2, y: cy * T + T / 2, lv: 0, cool: 0, ang: -Math.PI / 2, spent: D.cost, flash: 0 });
+  fx.push({ k: "ring", x: cx * T + T / 2, y: cy * T + T / 2, t: 0, life: 0.4, col: D.col });
+  beep(500, 0.08, "triangle", 0.05); beep(700, 0.12, "triangle", 0.04);
+  build = null; ui();
+}
+function upgrade() {
+  if (!sel || sel.lv >= 2) return; const c = TW[sel.type].up[sel.lv]; if (gold < c) return;
+  gold -= c; sel.lv++; sel.spent += c; fx.push({ k: "ring", x: sel.x, y: sel.y, t: 0, life: 0.5, col: "#ffd23f" }); beep(600, 0.1, "triangle", 0.05); beep(900, 0.15, "triangle", 0.05); ui();
+}
+function sell() {
+  if (!sel) return; const v = Math.floor(sel.spent * 0.7); gold += v; floatText(sel.x, sel.y - 20, "+" + v, "#ffd23f");
+  towers = towers.filter(t => t !== sel); sel = null; beep(400, 0.1, "triangle", 0.04); ui();
+}
+
+function damage(e, dmg, kind) {
+  if (e.dead) return;
+  const armor = ENEMY[e.t].armor || 0;
+  const d = kind === "simsek" ? dmg : Math.max(dmg * 0.25, dmg - armor);
+  e.hp -= d; e.hit = 0.08;
+  if (e.hp <= 0) {
+    e.dead = true; const E = ENEMY[e.t]; gold += E.gold; floatText(e.x, e.y - 18, "+" + E.gold, "#ffd23f", 0.8);
+    for (let i = 0; i < 8; i++) { const a = rand(0, 6.28), s = rand(30, 120); fx.push({ k: "p", x: e.x, y: e.y, vx: Math.cos(a) * s, vy: Math.sin(a) * s, t: 0, life: 0.5, col: "#5aa83a", r: rand(2, 4) }); }
+    fx.push({ k: "decal", x: e.x, y: e.y, t: 0, life: 12, r: e.r });
+    if (E.split) for (let i = 0; i < 3; i++) { const s = scale(wave); enemies.push({ t: "yavru", d: Math.max(0, e.d - i * 12), hp: ENEMY.yavru.hp * s, max: ENEMY.yavru.hp * s, sp: ENEMY.yavru.sp, r: 7, slowT: 0, slowK: 0, walk: rand(0, 6), x: e.x, y: e.y, dir: 0 }); }
+    if (E.boss) { floatText(e.x, e.y - 40, "DEV ZOMBİ YENİLDİ!", "#ffd23f", 2); beep(300, 0.5, "triangle", 0.06); }
+    sfx(240, 0.08, "triangle", 0.03, -120);
+  }
+}
+
+function update(dt) {
+  // doğurma
+  if (waveOn && spawnQ.length) { spawnT -= dt; if (spawnT <= 0) { const s = spawnQ.shift(); spawn(s.t); spawnT = s.gap; } }
+  // düşmanlar
+  for (const e of enemies) {
+    if (e.dead) continue;
+    e.slowT = Math.max(0, e.slowT - dt); e.hit = Math.max(0, (e.hit || 0) - dt);
+    const sp = e.sp * (e.slowT > 0 ? 1 - e.slowK : 1);
+    e.d += sp * dt; e.walk += dt * sp / 8;
+    const p = posAt(e.d); e.x = p.x; e.y = p.y; e.dir = p.dir;
+    if (e.d >= pathLen) {
+      e.dead = true; e.escaped = true; const cost = ENEMY[e.t].boss ? 10 : 1; lives -= cost;
+      fx.push({ k: "flash", t: 0, life: 0.3 }); beep(160, 0.3, "sawtooth", 0.05, -60);
+      if (lives <= 0) { lives = 0; lose(); return; }
+    }
+  }
+  // kuleler
+  for (const t of towers) {
+    const D = TW[t.type], lv = t.lv, range = D.range[lv];
+    t.cool -= dt; t.flash = Math.max(0, t.flash - dt);
+    if (t.cool > 0) continue;
+    let target = null, best = -1;
+    for (const e of enemies) { if (e.dead) continue; if ((e.x - t.x) ** 2 + (e.y - t.y) ** 2 > range * range) continue; if (e.d > best) { best = e.d; target = e; } }
+    if (!target) { t.cool = 0.1; continue; }
+    t.cool = 1 / D.rate[lv]; t.ang = Math.atan2(target.y - t.y, target.x - t.x); t.flash = 0.08;
+    if (t.type === "okcu") { shots.push({ k: "arrow", x: t.x, y: t.y - 12, tg: target, sp: 520, dmg: D.dmg[lv] }); sfx(900, 0.04, "triangle", 0.02, -300); }
+    else if (t.type === "topcu") { shots.push({ k: "ball", x: t.x, y: t.y - 14, sx: t.x, sy: t.y - 14, tx: target.x, ty: target.y, t: 0, T: 0.55, dmg: D.dmg[lv], splash: D.splash[lv], tg: target }); sfx(120, 0.12, "square", 0.04); }
+    else if (t.type === "buz") { shots.push({ k: "ice", x: t.x, y: t.y - 12, tg: target, sp: 420, dmg: D.dmg[lv], slow: D.slow[lv], lv }); sfx(1400, 0.05, "sine", 0.02, 400); }
+    else if (t.type === "simsek") {
+      const hit = [target]; let cur = target;
+      for (let i = 1; i < D.chain[lv]; i++) {
+        let nx = null, nd = 90 * 90;
+        for (const e of enemies) { if (e.dead || hit.includes(e)) continue; const d = (e.x - cur.x) ** 2 + (e.y - cur.y) ** 2; if (d < nd) { nd = d; nx = e; } }
+        if (!nx) break; hit.push(nx); cur = nx;
+      }
+      const pts = [{ x: t.x, y: t.y - 22 }, ...hit.map(e => ({ x: e.x, y: e.y - 6 }))];
+      fx.push({ k: "bolt", pts, t: 0, life: 0.18 });
+      hit.forEach((e, i) => damage(e, D.dmg[lv] * Math.pow(0.85, i), "simsek"));
+      sfx(1800, 0.1, "sawtooth", 0.02, -1500);
+    }
+  }
+  // mermiler
+  for (const s of shots) {
+    if (s.k === "ball") {
+      s.t += dt / s.T; if (!s.tg.dead) { s.tx = s.tg.x; s.ty = s.tg.y; }
+      s.x = s.sx + (s.tx - s.sx) * s.t; s.y = s.sy + (s.ty - s.sy) * s.t - Math.sin(s.t * Math.PI) * 40;
+      if (s.t >= 1) {
+        s.done = true; fx.push({ k: "boom", x: s.tx, y: s.ty, t: 0, life: 0.35, r: s.splash });
+        for (const e of enemies) if (!e.dead && (e.x - s.tx) ** 2 + (e.y - s.ty) ** 2 < s.splash * s.splash) damage(e, s.dmg, "topcu");
+        sfx(80, 0.2, "sawtooth", 0.04, -30);
+      }
+      continue;
+    }
+    const tg = s.tg; if (tg.dead && !s.lx) { s.lx = tg.x; s.ly = tg.y; }
+    const tx = tg.dead ? s.lx : tg.x, ty = tg.dead ? s.ly : tg.y - 4, dx = tx - s.x, dy = ty - s.y, d = Math.hypot(dx, dy);
+    s.ang = Math.atan2(dy, dx);
+    if (d < s.sp * dt + 4) {
+      s.done = true;
+      if (!tg.dead) {
+        damage(tg, s.dmg, s.k);
+        if (s.k === "ice") {
+          const apply = e => { e.slowK = Math.max(e.slowT > 0 ? e.slowK : 0, s.slow); e.slowT = 1.6; };
+          apply(tg);
+          if (s.lv >= 2) for (const e of enemies) if (!e.dead && e !== tg && (e.x - tg.x) ** 2 + (e.y - tg.y) ** 2 < 45 * 45) apply(e);
+          fx.push({ k: "ring", x: tx, y: ty, t: 0, life: 0.25, col: "#bfefff" });
+        }
+      }
+    } else { s.x += dx / d * s.sp * dt; s.y += dy / d * s.sp * dt; }
+  }
+  shots = shots.filter(s => !s.done);
+  enemies = enemies.filter(e => !e.dead);
+  // dalga bitti mi
+  if (waveOn && !spawnQ.length && !enemies.length) {
+    waveOn = false; const bonus = 20 + wave * 3; gold += bonus; floatText(W / 2, 40, `Dalga ${wave} temizlendi! +${bonus} altın`, "#ffd23f", 1.6);
+    beep(520, 0.12, "triangle", 0.05); setTimeout(() => beep(780, 0.18, "triangle", 0.05), 120);
+    if (wave >= MAXW && !endless) { win(); return; }
+    autoT = 2.5;
+  }
+  if (!waveOn && auto && state === "play") { autoT -= dt; if (autoT <= 0) startWave(); }
+}
+function lose() {
+  state = "end"; $("endT").textContent = "Köy düştü!"; $("endP").textContent = `${wave}. dalgada zombiler köye girdi. Kuleleri daha erken yükseltmeyi dene.`;
+  $("endless").style.display = "none"; $("endScr").classList.add("on"); beep(200, 0.6, "sawtooth", 0.05, -150);
+}
+function win() {
+  state = "end"; $("endT").textContent = "Köy kurtuldu!"; $("endP").textContent = `20 dalganın hepsini ${lives} canla atlattın. Tebrikler!`;
+  $("endless").style.display = ""; $("endScr").classList.add("on");
+  beep(520, 0.15, "triangle", 0.05); setTimeout(() => beep(660, 0.15, "triangle", 0.05), 150); setTimeout(() => beep(880, 0.3, "triangle", 0.05), 300);
+}
+
+// ---------- çizim ----------
+function drawZombie(e) {
+  const E = ENEMY[e.t], s = e.r / 11;
+  ctx.save(); ctx.translate(e.x, e.y); ctx.scale(s, s);
+  ctx.fillStyle = "rgba(0,0,0,.25)"; ctx.beginPath(); ctx.ellipse(0, 9, 10, 4, 0, 0, 6.29); ctx.fill();
+  const sw = Math.sin(e.walk) * 3, fx = Math.cos(e.dir), fy = Math.sin(e.dir);
+  ctx.fillStyle = "#3a3530"; ctx.fillRect(-6, 2 + Math.max(0, sw) * 0.3, 4, 8 - Math.max(0, sw) * 0.4); ctx.fillRect(2, 2 + Math.max(0, -sw) * 0.3, 4, 8 - Math.max(0, -sw) * 0.4);
+  ctx.fillStyle = e.hit > 0 ? "#fff" : e.slowT > 0 ? "#9fd8f0" : E.shirt;
+  if (e.t === "sisko") { ctx.beginPath(); ctx.ellipse(0, -4, 11, 9, 0, 0, 6.29); ctx.fill(); }
+  else { ctx.beginPath(); if (ctx.roundRect) ctx.roundRect(-7, -10, 14, 13, 4); else ctx.rect(-7, -10, 14, 13); ctx.fill(); }
+  if (E.armor) { ctx.fillStyle = "#b8bec8"; ctx.fillRect(-7, -9, 14, 4); }
+  ctx.strokeStyle = e.slowT > 0 ? "#bfefff" : E.col; ctx.lineWidth = 3.5; ctx.lineCap = "round";
+  ctx.beginPath(); ctx.moveTo(-4, -6); ctx.lineTo(-4 + fx * 11, -6 + fy * 7); ctx.moveTo(4, -6); ctx.lineTo(4 + fx * 11, -6 + fy * 7); ctx.stroke();
+  ctx.fillStyle = e.hit > 0 ? "#fff" : e.slowT > 0 ? "#bfefff" : E.col; ctx.beginPath(); ctx.arc(0, -15, 6.5, 0, 6.29); ctx.fill();
+  if (E.armor) { ctx.fillStyle = "#8a8f98"; ctx.beginPath(); ctx.arc(0, -16, 7, Math.PI, 0); ctx.fill(); }
+  ctx.fillStyle = "#ff3030"; ctx.fillRect(-3 + fx * 1.5, -17, 2, 2); ctx.fillRect(1.5 + fx * 1.5, -17, 2, 2);
+  ctx.restore();
+  if (e.hp < e.max) { const w = Math.max(20, e.r * 2.2); ctx.fillStyle = "rgba(0,0,0,.5)"; ctx.fillRect(e.x - w / 2, e.y - e.r * 2.2 - 8, w, 4); ctx.fillStyle = E.boss ? "#ff4d5e" : "#7ee36b"; ctx.fillRect(e.x - w / 2, e.y - e.r * 2.2 - 8, w * Math.max(0, e.hp / e.max), 4); }
+}
+function drawTower(t, ghost) {
+  const D = TW[t.type], lv = t.lv || 0;
+  ctx.save(); ctx.translate(t.x, t.y); if (ghost) ctx.globalAlpha = 0.6;
+  ctx.fillStyle = "rgba(0,0,0,.3)"; ctx.beginPath(); ctx.ellipse(2, 16, 20, 7, 0, 0, 6.29); ctx.fill();
+  ctx.fillStyle = "#8a8f98"; ctx.beginPath(); if (ctx.roundRect) ctx.roundRect(-18, -6, 36, 22, 5); else ctx.rect(-18, -6, 36, 22); ctx.fill();
+  ctx.fillStyle = "#a9aeb7"; ctx.fillRect(-18, -6, 36, 5);
+  ctx.fillStyle = "#6e737c"; for (let i = 0; i < 3; i++) ctx.fillRect(-14 + i * 12, 2, 6, 4);
+  const a = t.ang ?? -Math.PI / 2;
+  if (t.type === "okcu") {
+    ctx.fillStyle = "#8b5a2b"; ctx.fillRect(-12, -22, 24, 18); ctx.fillStyle = "#b5523b"; ctx.beginPath(); ctx.moveTo(-15, -22); ctx.lineTo(0, -34); ctx.lineTo(15, -22); ctx.fill();
+    ctx.save(); ctx.translate(0, -14); ctx.rotate(a); ctx.strokeStyle = "#5a3a1a"; ctx.lineWidth = 2.5; ctx.beginPath(); ctx.arc(6, 0, 9, -1.2, 1.2); ctx.stroke(); ctx.restore();
+  } else if (t.type === "topcu") {
+    ctx.fillStyle = "#4a4f57"; ctx.beginPath(); ctx.arc(0, -12, 13, 0, 6.29); ctx.fill();
+    ctx.save(); ctx.translate(0, -12); ctx.rotate(a); ctx.fillStyle = "#2a2d33"; ctx.fillRect(0, -5 - lv, 20 + lv * 3, 10 + lv * 2); ctx.restore();
+  } else if (t.type === "buz") {
+    ctx.fillStyle = "#5ab8e0"; ctx.beginPath(); ctx.moveTo(0, -38); ctx.lineTo(11, -14); ctx.lineTo(0, -6); ctx.lineTo(-11, -14); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = "#bfefff"; ctx.beginPath(); ctx.moveTo(0, -36); ctx.lineTo(5, -16); ctx.lineTo(0, -10); ctx.closePath(); ctx.fill();
+  } else if (t.type === "simsek") {
+    ctx.strokeStyle = "#6a6f78"; ctx.lineWidth = 4; ctx.beginPath(); ctx.moveTo(0, -6); ctx.lineTo(0, -26); ctx.stroke();
+    ctx.fillStyle = "#c79bff"; ctx.beginPath(); ctx.arc(0, -28, 8 + lv, 0, 6.29); ctx.fill();
+    ctx.fillStyle = `rgba(199,155,255,${0.25 + Math.sin(performance.now() / 150) * 0.15})`; ctx.beginPath(); ctx.arc(0, -28, 14 + lv * 2, 0, 6.29); ctx.fill();
+  }
+  if (t.flash && t.type !== "buz") { ctx.fillStyle = "rgba(255,240,180,.8)"; ctx.beginPath(); ctx.arc(Math.cos(a) * 20, -12 + Math.sin(a) * 20, 5, 0, 6.29); ctx.fill(); }
+  for (let i = 0; i <= lv; i++) { ctx.fillStyle = "#ffd23f"; ctx.beginPath(); ctx.arc(-8 + i * 8, 12, 3, 0, 6.29); ctx.fill(); }
+  ctx.restore();
+}
+function draw() {
+  ctx.setTransform(DPR * K, 0, 0, DPR * K, 0, 0);
+  for (let y = 0; y < R; y++) for (let x = 0; x < C; x++) { ctx.fillStyle = (x + y) % 2 ? "#5d9a3c" : "#66a544"; ctx.fillRect(x * T, y * T, T, T); }
+  if (!path) return;
+  for (const d of deco) { if (d.k === "flower") { ctx.fillStyle = d.c; ctx.beginPath(); ctx.arc(d.x, d.y, 2.5, 0, 6.29); ctx.fill(); } else { ctx.fillStyle = "#8a8f80"; ctx.beginPath(); ctx.ellipse(d.x, d.y, 5, 3.5, 0, 0, 6.29); ctx.fill(); } }
+  // yol
+  ctx.lineCap = "round"; ctx.lineJoin = "round";
+  ctx.strokeStyle = "#7a5a35"; ctx.lineWidth = T + 4; ctx.beginPath(); path.forEach((p, i) => i ? ctx.lineTo(p.x, p.y) : ctx.moveTo(p.x, p.y)); ctx.stroke();
+  ctx.strokeStyle = "#c9a36a"; ctx.lineWidth = T - 8; ctx.stroke();
+  ctx.strokeStyle = "rgba(122,90,53,.35)"; ctx.lineWidth = 2; ctx.setLineDash([3, 14]); ctx.stroke(); ctx.setLineDash([]);
+  // köy (çıkış)
+  const e = path[path.length - 1];
+  ctx.fillStyle = "#e9d8b8"; ctx.fillRect(e.x - 34, e.y - 30, 26, 22); ctx.fillStyle = "#b5523b"; ctx.beginPath(); ctx.moveTo(e.x - 38, e.y - 30); ctx.lineTo(e.x - 21, e.y - 44); ctx.lineTo(e.x - 4, e.y - 30); ctx.fill();
+  // izler
+  for (const f of fx) if (f.k === "decal") { ctx.globalAlpha = Math.max(0, 0.45 * (1 - f.t / f.life)); ctx.fillStyle = "#3f6b2e"; ctx.beginPath(); ctx.ellipse(f.x, f.y + 6, f.r, f.r * 0.6, 0, 0, 6.29); ctx.fill(); }
+  ctx.globalAlpha = 1;
+  // seçili/hover menzil
+  const showR = (x, y, r, ok) => { ctx.fillStyle = ok ? "rgba(255,255,255,.12)" : "rgba(255,80,80,.15)"; ctx.strokeStyle = ok ? "rgba(255,255,255,.6)" : "rgba(255,80,80,.7)"; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(x, y, r, 0, 6.29); ctx.fill(); ctx.stroke(); };
+  if (sel) showR(sel.x, sel.y, TW[sel.type].range[sel.lv], true);
+  // nesneler y'ye göre
+  const list = [...towers.map(t => ({ y: t.y, f: () => drawTower(t) })), ...enemies.map(en => ({ y: en.y, f: () => drawZombie(en) }))];
+  list.sort((a, b) => a.y - b.y).forEach(o => o.f());
+  if (build && hover) {
+    const ok = canBuild(hover.cx, hover.cy) && gold >= TW[build].cost, x = hover.cx * T + T / 2, y = hover.cy * T + T / 2;
+    showR(x, y, TW[build].range[0], ok); drawTower({ type: build, x, y, lv: 0 }, true);
+  }
+  // mermiler
+  for (const s of shots) {
+    if (s.k === "arrow") { ctx.save(); ctx.translate(s.x, s.y); ctx.rotate(s.ang || 0); ctx.strokeStyle = "#5a3a1a"; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(-9, 0); ctx.lineTo(5, 0); ctx.stroke(); ctx.fillStyle = "#ddd"; ctx.beginPath(); ctx.moveTo(8, 0); ctx.lineTo(3, -3); ctx.lineTo(3, 3); ctx.fill(); ctx.restore(); }
+    else if (s.k === "ball") { ctx.fillStyle = "#222"; ctx.beginPath(); ctx.arc(s.x, s.y, 5, 0, 6.29); ctx.fill(); }
+    else if (s.k === "ice") { ctx.fillStyle = "#bfefff"; ctx.beginPath(); ctx.arc(s.x, s.y, 4.5, 0, 6.29); ctx.fill(); ctx.fillStyle = "rgba(127,216,255,.4)"; ctx.beginPath(); ctx.arc(s.x, s.y, 8, 0, 6.29); ctx.fill(); }
+  }
+  // efektler
+  for (const f of fx) {
+    const k = f.t / f.life; ctx.globalAlpha = Math.max(0, 1 - k);
+    if (f.k === "p") { ctx.fillStyle = f.col; ctx.beginPath(); ctx.arc(f.x, f.y, f.r, 0, 6.29); ctx.fill(); }
+    else if (f.k === "ring") { ctx.strokeStyle = f.col; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(f.x, f.y, 10 + k * 30, 0, 6.29); ctx.stroke(); }
+    else if (f.k === "boom") { ctx.fillStyle = `rgba(255,${160 - k * 100},60,.6)`; ctx.beginPath(); ctx.arc(f.x, f.y, f.r * (0.4 + k * 0.6), 0, 6.29); ctx.fill(); }
+    else if (f.k === "bolt") {
+      ctx.strokeStyle = "#e9dbff"; ctx.lineWidth = 3; ctx.beginPath();
+      for (let i = 1; i < f.pts.length; i++) { const a = f.pts[i - 1], b = f.pts[i]; ctx.moveTo(a.x, a.y); for (let j = 1; j <= 4; j++) { const t = j / 4; ctx.lineTo(a.x + (b.x - a.x) * t + (j < 4 ? rand(-6, 6) : 0), a.y + (b.y - a.y) * t + (j < 4 ? rand(-6, 6) : 0)); } }
+      ctx.stroke(); ctx.strokeStyle = "rgba(199,155,255,.5)"; ctx.lineWidth = 7; ctx.stroke();
+    }
+    else if (f.k === "txt") { ctx.font = `900 ${f.life > 1.2 ? 26 : 14}px Segoe UI, sans-serif`; ctx.textAlign = "center"; ctx.lineJoin = "round"; ctx.strokeStyle = "#2a0b0d"; ctx.lineWidth = 4; const y = f.y - k * (f.life > 1.2 ? 10 : 24); ctx.strokeText(f.text, f.x, y); ctx.fillStyle = f.col; ctx.fillText(f.text, f.x, y); }
+    else if (f.k === "flash") { ctx.fillStyle = "rgba(255,0,0,.25)"; ctx.fillRect(0, 0, W, H); }
+  }
+  ctx.globalAlpha = 1;
+  if (paused && state === "play") { ctx.fillStyle = "rgba(0,0,0,.45)"; ctx.fillRect(0, 0, W, H); ctx.fillStyle = "#fff"; ctx.font = "900 34px Segoe UI, sans-serif"; ctx.textAlign = "center"; ctx.fillText("DURAKLATILDI", W / 2, H / 2); }
+}
+
+function ui() {
+  if (!towers) return;
+  $("hW").textContent = wave + (endless ? "" : "/" + MAXW); $("hL").textContent = lives; $("hG").textContent = Math.floor(gold);
+  $("bWave").disabled = waveOn || state !== "play"; $("bWave").textContent = waveOn ? `Dalga ${wave} sürüyor` : wave === 0 ? "İlk dalgayı başlat" : "Sonraki dalga";
+  document.querySelectorAll(".tw").forEach(b => { const t = b.dataset.t; b.classList.toggle("on", build === t); b.disabled = gold < TW[t].cost && build !== t; });
+  const info = $("info");
+  if (sel) {
+    const D = TW[sel.type], lv = sel.lv;
+    info.classList.add("on");
+    $("infoT").innerHTML = `<b>${D.name} Sv${lv + 1}</b> · Hasar ${D.dmg[lv]} · Menzil ${D.range[lv]}${D.slow ? " · Yavaşlatma %" + Math.round(D.slow[lv] * 100) : ""}${D.chain ? " · " + D.chain[lv] + " hedef" : ""}${D.splash ? " · Alan" : ""}`;
+    $("bUp").textContent = lv >= 2 ? "En üst seviye" : `Yükselt (${D.up[lv]})`; $("bUp").disabled = lv >= 2 || gold < D.up[lv];
+    $("bSell").textContent = `Sat (+${Math.floor(sel.spent * 0.7)})`;
+  } else info.classList.remove("on");
+}
+
+let last = performance.now(), uiT = 0;
+function loop(now) {
+  const rdt = Math.min(0.05, (now - last) / 1000); last = now;
+  if (state === "play" && !paused) { const steps = speed; for (let i = 0; i < steps && state === "play"; i++) update(rdt); }
+  if (fx) { const dt = paused ? 0 : rdt * speed; for (const f of fx) { f.t += dt; if (f.k === "p") { f.x += f.vx * dt; f.y += f.vy * dt; } } fx = fx.filter(f => f.t < f.life); }
+  draw();
+  uiT -= rdt; if (uiT <= 0) { uiT = 0.12; ui(); }
+  requestAnimationFrame(loop);
+}
+buildMap(); requestAnimationFrame(loop);
+
+// ---------- girdi ----------
+function cellAt(e) { const r = cv.getBoundingClientRect(), x = (e.clientX - r.left) / r.width * W, y = (e.clientY - r.top) / r.height * H; return { cx: Math.floor(x / T), cy: Math.floor(y / T), x, y }; }
+cv.addEventListener("pointermove", e => { hover = cellAt(e); });
+cv.addEventListener("pointerleave", () => { hover = null; });
+cv.addEventListener("pointerdown", e => {
+  if (state !== "play") return;
+  const c = cellAt(e); hover = c;
+  if (build) { place(c.cx, c.cy); return; }
+  sel = towers.find(t => t.cx === c.cx && t.cy === c.cy) || null; ui();
+});
+function pick(t) { if (state !== "play") return; sel = null; build = build === t ? null : (gold >= TW[t].cost ? t : null); ui(); }
+document.querySelectorAll(".tw").forEach(b => b.addEventListener("click", () => pick(b.dataset.t)));
+$("bUp").addEventListener("click", upgrade);
+$("bSell").addEventListener("click", sell);
+$("bWave").addEventListener("click", startWave);
+$("bSpeed").addEventListener("click", () => { speed = speed === 1 ? 2 : speed === 2 ? 3 : 1; $("bSpeed").textContent = "Hız x" + speed; });
+$("bAuto").addEventListener("click", () => { auto = !auto; $("bAuto").textContent = "Otomatik: " + (auto ? "Açık" : "Kapalı"); autoT = 2.5; });
+$("bPause").addEventListener("click", () => { paused = !paused; $("bPause").textContent = paused ? "Devam" : "Duraklat"; });
+addEventListener("keydown", e => {
+  if (e.code === "Space") { e.preventDefault(); if (state === "play") startWave(); }
+  const m = { Digit1: "okcu", Digit2: "topcu", Digit3: "buz", Digit4: "simsek" }[e.code]; if (m) pick(m);
+  if (e.code === "KeyU") upgrade(); if (e.code === "KeyS" && sel) sell();
+  if (e.code === "KeyP") $("bPause").click();
+});
+$("maps").addEventListener("click", e => { const b = e.target.closest("[data-m]"); if (!b) return; mapI = +b.dataset.m; document.querySelectorAll("#maps .opt").forEach(x => x.classList.toggle("on", x === b)); buildMap(); });
+$("diffs").addEventListener("click", e => { const b = e.target.closest("[data-d]"); if (!b) return; diff = +b.dataset.d; document.querySelectorAll("#diffs .opt").forEach(x => x.classList.toggle("on", x === b)); });
+$("go").addEventListener("click", start);
+$("again").addEventListener("click", start);
+$("endless").addEventListener("click", () => { endless = true; state = "play"; $("endScr").classList.remove("on"); ui(); });
+})();
+</script>
+</body>
+</html>

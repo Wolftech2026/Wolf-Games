@@ -1,0 +1,279 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
+<title>Dama</title>
+<meta name="description" content="Türk daması: taşlar ileri ve yana gider, almak zorunludur, en çok taşı alan hamle seçilir. Son sıraya ulaşan taş dama olur.">
+<meta name="kumbara-tur" content="Strateji">
+<meta name="kumbara-boyut" content="m">
+<style>
+  html,body{margin:0;height:100%;overflow:hidden;font-family:"Segoe UI",system-ui,sans-serif;user-select:none;-webkit-user-select:none;touch-action:none}
+  body{display:flex;flex-direction:column;align-items:center;justify-content:center;background:radial-gradient(circle at 50% 30%,#7a4a2a,#2e1a0e);color:#fff}
+  #top{display:flex;gap:10px;align-items:center;margin:42px 0 8px;flex-wrap:wrap;justify-content:center}
+  .pl{display:flex;align-items:center;gap:8px;background:rgba(0,0,0,.3);border-radius:999px;padding:6px 14px;font-weight:800;border:3px solid transparent}
+  .pl.turn{border-color:#ffd23f}
+  .pl i{width:18px;height:18px;border-radius:50%;display:inline-block;box-shadow:inset 0 -3px 0 rgba(0,0,0,.25)}
+  .pl b{font-size:18px;color:#ffd23f}
+  #status{font-weight:800;font-size:14px;min-height:20px;margin-bottom:8px;text-align:center}
+  canvas{display:block;border-radius:10px;box-shadow:0 0 0 10px #5a341a,0 0 0 13px #3a200f,0 20px 50px rgba(0,0,0,.5);cursor:pointer}
+  #bar{display:flex;gap:8px;margin-top:22px;flex-wrap:wrap;justify-content:center}
+  .opt{border:3px solid transparent;border-radius:999px;padding:8px 14px;font:800 13px "Segoe UI",sans-serif;cursor:pointer;background:rgba(255,255,255,.14);color:#fff}
+  .opt.on{border-color:#ffd23f;background:rgba(255,210,63,.2)}
+  .btn{border:0;border-radius:999px;padding:9px 18px;font:900 14px "Segoe UI",sans-serif;cursor:pointer;background:#ffd23f;color:#3a1a00;box-shadow:0 4px 0 #b38600}
+  #help{font-size:12px;opacity:.75;margin-top:10px;text-align:center;max-width:92vw}
+</style>
+<script>window.WG_ESC="addEventListener('keydown',function(e){if(e.code==='Escape'||e.key==='Escape'){try{parent.postMessage('wg-exit','*')}catch(_){}}},true);";addEventListener('keydown',function(e){if(e.code==='Escape'||e.key==='Escape'){try{parent.postMessage('wg-exit','*')}catch(_){}}},true);</script></head>
+<body>
+<div id="top">
+  <div class="pl" id="p1"><i style="background:#f5efe0"></i><span id="n1">Sen (Beyaz)</span><b id="c1">16</b></div>
+  <div class="pl" id="p2"><b id="c2">16</b><span id="n2">Bilgisayar (Siyah)</span><i style="background:#2b2b2b"></i></div>
+</div>
+<div id="status"></div>
+<canvas id="c"></canvas>
+<div id="bar">
+  <button class="opt" data-m="1">Kolay</button><button class="opt on" data-m="2">Orta</button><button class="opt" data-m="3">Zor</button><button class="opt" data-m="0">2 Oyuncu</button>
+  <button class="btn" id="new">Yeni oyun</button>
+</div>
+<div id="help">Taşlar ileri ve yana birer kare gider, geri gidemez. Yanındaki rakip taşın üstünden atlayarak alırsın; almak zorunludur ve en çok taş alan yol seçilmelidir. Son sıraya varan taş dama olur ve düz çizgide istediği kadar gider.</div>
+<script>
+(() => {
+"use strict";
+const N = 8, CS = 72, W = N * CS;
+const $ = id => document.getElementById(id);
+const cv = $("c"), ctx = cv.getContext("2d");
+let K = 1, DPR = 1;
+function fit() {
+  DPR = Math.min(2, devicePixelRatio || 1);
+  K = Math.min((innerWidth - 40) / W, (innerHeight - 250) / W);
+  cv.width = W * K * DPR; cv.height = W * K * DPR; cv.style.width = W * K + "px"; cv.style.height = W * K + "px";
+}
+addEventListener("resize", fit); fit();
+let AC = null;
+function beep(f, d, type = "triangle", v = 0.05, slide = 0) {
+  if (!AC) return;
+  try { const o = AC.createOscillator(), g = AC.createGain(), t = AC.currentTime; o.type = type; o.frequency.setValueAtTime(f, t);
+    if (slide) o.frequency.exponentialRampToValueAtTime(Math.max(40, f + slide), t + d);
+    g.gain.setValueAtTime(v, t); g.gain.exponentialRampToValueAtTime(0.0001, t + d); o.connect(g); g.connect(AC.destination); o.start(t); o.stop(t + d); } catch (e) {}
+}
+
+// Taşlar: 1 beyaz taş, 2 beyaz dama, -1 siyah taş, -2 siyah dama. Beyaz aşağıda, yukarı (r azalarak) gider.
+let level = 2, B, turn, over, sel = null, legal = [], anim = null, lastMove = null, thinking = false, noCapCount = 0;
+const side = p => Math.sign(p);
+const inB = (r, c) => r >= 0 && c >= 0 && r < N && c < N;
+function initBoard() {
+  B = Array.from({ length: N }, () => Array(N).fill(0));
+  for (let c = 0; c < N; c++) { B[1][c] = -1; B[2][c] = -1; B[5][c] = 1; B[6][c] = 1; }
+}
+// --- hamle üretimi ---
+function capturesFrom(b, r, c, p, removed, lastDir, path, caps, out) {
+  const s = side(p), king = Math.abs(p) === 2;
+  const dirs = king ? [[-1, 0], [1, 0], [0, -1], [0, 1]] : [[-s, 0], [0, -1], [0, 1]];
+  let found = false;
+  for (const [dr, dc] of dirs) {
+    if (lastDir && dr === -lastDir[0] && dc === -lastDir[1]) continue; // 180 derece dönüş yok
+    if (king) {
+      let rr = r + dr, cc = c + dc;
+      while (inB(rr, cc) && b[rr][cc] === 0) { rr += dr; cc += dc; }
+      if (!inB(rr, cc) || side(b[rr][cc]) !== -s || removed.has(rr * N + cc)) continue;
+      const er = rr, ec = cc; rr += dr; cc += dc;
+      while (inB(rr, cc) && b[rr][cc] === 0) {
+        found = true;
+        const rem = new Set(removed); rem.add(er * N + ec);
+        const save = b[er][ec]; b[er][ec] = 0;
+        capturesFrom(b, rr, cc, p, rem, [dr, dc], [...path, [rr, cc]], [...caps, [er, ec]], out);
+        b[er][ec] = save; rr += dr; cc += dc;
+      }
+    } else {
+      const er = r + dr, ec = c + dc, lr = r + 2 * dr, lc = c + 2 * dc;
+      if (!inB(lr, lc) || side(b[er][ec]) !== -s || b[lr][lc] !== 0) continue;
+      found = true;
+      const save = b[er][ec]; b[er][ec] = 0;
+      capturesFrom(b, lr, lc, p, removed, [dr, dc], [...path, [lr, lc]], [...caps, [er, ec]], out);
+      b[er][ec] = save;
+    }
+  }
+  if (!found && caps.length) out.push({ path, caps });
+}
+function genMoves(b, s) {
+  let caps = [], quiet = [];
+  for (let r = 0; r < N; r++) for (let c = 0; c < N; c++) {
+    const p = b[r][c]; if (side(p) !== s) continue;
+    const out = []; b[r][c] = 0; capturesFrom(b, r, c, p, new Set(), null, [[r, c]], [], out); b[r][c] = p;
+    caps.push(...out);
+    const king = Math.abs(p) === 2, dirs = king ? [[-1, 0], [1, 0], [0, -1], [0, 1]] : [[-s, 0], [0, -1], [0, 1]];
+    for (const [dr, dc] of dirs) {
+      let rr = r + dr, cc = c + dc;
+      while (inB(rr, cc) && b[rr][cc] === 0) { quiet.push({ path: [[r, c], [rr, cc]], caps: [] }); if (!king) break; rr += dr; cc += dc; }
+    }
+  }
+  if (caps.length) { const mx = Math.max(...caps.map(m => m.caps.length)); return caps.filter(m => m.caps.length === mx); }
+  return quiet;
+}
+function apply(b, m) {
+  const [r0, c0] = m.path[0], [r1, c1] = m.path[m.path.length - 1];
+  let p = b[r0][c0]; b[r0][c0] = 0;
+  for (const [r, c] of m.caps) b[r][c] = 0;
+  if (p === 1 && r1 === 0) p = 2; if (p === -1 && r1 === N - 1) p = -2;
+  b[r1][c1] = p;
+}
+const count = (b, s) => { let n = 0; for (const row of b) for (const x of row) if (side(x) === s) n++; return n; };
+
+// --- yapay zekâ ---
+function evalB(b) { // siyah açısından
+  let v = 0;
+  for (let r = 0; r < N; r++) for (let c = 0; c < N; c++) {
+    const p = b[r][c]; if (!p) continue;
+    const s = side(p), king = Math.abs(p) === 2;
+    let val = king ? 4.5 : 1 + (s === -1 ? r : N - 1 - r) * 0.06;
+    if (!king && (c === 0 || c === N - 1)) val += 0.03;
+    v += s === -1 ? val : -val;
+  }
+  return v;
+}
+function search(b, depth, alpha, beta, s) {
+  const moves = genMoves(b, s);
+  if (!moves.length) return s === -1 ? -1000 - depth : 1000 + depth;
+  if (depth === 0) return evalB(b);
+  const forced = moves[0].caps.length > 0;
+  if (s === -1) {
+    let v = -Infinity;
+    for (const m of moves) { const nb = b.map(r => r.slice()); apply(nb, m); v = Math.max(v, search(nb, depth - 1 + (forced && depth === 1 ? 1 : 0), alpha, beta, 1)); alpha = Math.max(alpha, v); if (alpha >= beta) break; }
+    return v;
+  } else {
+    let v = Infinity;
+    for (const m of moves) { const nb = b.map(r => r.slice()); apply(nb, m); v = Math.min(v, search(nb, depth - 1 + (forced && depth === 1 ? 1 : 0), alpha, beta, -1)); beta = Math.min(beta, v); if (alpha >= beta) break; }
+    return v;
+  }
+}
+function aiMove() {
+  if (over || turn !== -1) return;
+  const moves = genMoves(B, -1); if (!moves.length) { finish(1); return; }
+  const depth = [0, 1, 3, 5][level];
+  let best = -Infinity, choice = moves[0]; const scored = [];
+  for (const m of moves) { const nb = B.map(r => r.slice()); apply(nb, m); const v = search(nb, depth - 1, -Infinity, Infinity, 1) + Math.random() * 0.05; scored.push([m, v]); if (v > best) { best = v; choice = m; } }
+  if (level === 1 && Math.random() < 0.35) choice = scored[Math.random() * scored.length | 0][0];
+  play(choice);
+}
+
+// --- oyun akışı ---
+function newGame() {
+  initBoard(); turn = 1; over = false; sel = null; anim = null; lastMove = null; noCapCount = 0; legal = genMoves(B, 1); hud();
+}
+function hud() {
+  $("c1").textContent = count(B, 1); $("c2").textContent = count(B, -1);
+  $("n1").textContent = level ? "Sen (Beyaz)" : "Beyaz"; $("n2").textContent = level ? "Bilgisayar (Siyah)" : "Siyah";
+  $("p1").classList.toggle("turn", turn === 1 && !over); $("p2").classList.toggle("turn", turn === -1 && !over);
+  if (over) return;
+  const forced = legal.length && legal[0].caps.length;
+  if (level && turn === -1) $("status").textContent = "Bilgisayar düşünüyor...";
+  else $("status").textContent = (level ? "Senin sıran" : turn === 1 ? "Beyaz oynuyor" : "Siyah oynuyor") + (forced ? ` · Almak zorunlu (${legal[0].caps.length} taş)` : "");
+}
+function play(m) {
+  try { AC = AC || new (window.AudioContext || window.webkitAudioContext)(); AC.resume && AC.resume(); } catch (e) {}
+  const [r0, c0] = m.path[0];
+  anim = { m, p: B[r0][c0], i: 0, t: 0, removed: [] };
+  B[r0][c0] = 0; sel = null;
+}
+function endMove(m, p) {
+  const [r1, c1] = m.path[m.path.length - 1];
+  for (const [r, c] of m.caps) B[r][c] = 0;
+  let np = p; if (p === 1 && r1 === 0) np = 2; if (p === -1 && r1 === N - 1) np = -2;
+  B[r1][c1] = np; lastMove = m;
+  if (np !== p) { beep(660, 0.1); setTimeout(() => beep(990, 0.18), 100); }
+  noCapCount = m.caps.length ? 0 : noCapCount + 1;
+  turn = -turn; legal = genMoves(B, turn);
+  const w = count(B, 1), bl = count(B, -1);
+  if (!bl || (!legal.length && turn === -1)) return finish(1);
+  if (!w || (!legal.length && turn === 1)) return finish(-1);
+  const onlyKings = B.flat().filter(x => x).every(x => Math.abs(x) === 2);
+  if ((w === 1 && bl === 1 && onlyKings) || noCapCount >= 60) return finish(0);
+  hud();
+  if (level && turn === -1) { $("status").textContent = "Bilgisayar düşünüyor..."; setTimeout(aiMove, 350); }
+}
+function finish(w) {
+  over = true; hud();
+  $("status").textContent = w === 0 ? "Berabere!" : level ? (w === 1 ? "Kazandın! Tebrikler." : "Bilgisayar kazandı. Rövanş?") : (w === 1 ? "Beyaz kazandı!" : "Siyah kazandı!");
+  if (w === 1 || !level) { beep(523, 0.15); setTimeout(() => beep(659, 0.15), 140); setTimeout(() => beep(784, 0.3), 280); } else beep(200, 0.5, "sawtooth", 0.04, -80);
+}
+
+// --- çizim ---
+function piece(x, y, p, a = 1, lift = 0) {
+  const white = p > 0, r = CS * 0.38;
+  ctx.globalAlpha = a;
+  ctx.fillStyle = "rgba(0,0,0,.35)"; ctx.beginPath(); ctx.ellipse(x + 2, y + 5, r, r * 0.92, 0, 0, 6.29); ctx.fill();
+  y -= lift;
+  ctx.fillStyle = white ? "#cfc6b0" : "#111"; ctx.beginPath(); ctx.arc(x, y + 4, r, 0, 6.29); ctx.fill();
+  const g = ctx.createRadialGradient(x - r * 0.3, y - r * 0.35, r * 0.1, x, y, r); g.addColorStop(0, white ? "#fffaf0" : "#555"); g.addColorStop(1, white ? "#e6dcc4" : "#1c1c1c");
+  ctx.fillStyle = g; ctx.beginPath(); ctx.arc(x, y, r, 0, 6.29); ctx.fill();
+  ctx.strokeStyle = white ? "rgba(120,100,70,.35)" : "rgba(255,255,255,.15)"; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(x, y, r * 0.68, 0, 6.29); ctx.stroke();
+  if (Math.abs(p) === 2) {
+    ctx.fillStyle = "#ffd23f"; ctx.strokeStyle = "#b38600"; ctx.lineWidth = 1.5;
+    ctx.beginPath(); const s = r * 0.5; ctx.moveTo(x - s, y + s * 0.5); ctx.lineTo(x - s, y - s * 0.4); ctx.lineTo(x - s * 0.5, y); ctx.lineTo(x, y - s * 0.7); ctx.lineTo(x + s * 0.5, y); ctx.lineTo(x + s, y - s * 0.4); ctx.lineTo(x + s, y + s * 0.5); ctx.closePath(); ctx.fill(); ctx.stroke();
+  }
+  ctx.globalAlpha = 1;
+}
+function draw(t) {
+  ctx.setTransform(DPR * K, 0, 0, DPR * K, 0, 0);
+  for (let r = 0; r < N; r++) for (let c = 0; c < N; c++) { ctx.fillStyle = (r + c) % 2 ? "#b77b45" : "#f0d4a4"; ctx.fillRect(c * CS, r * CS, CS, CS); }
+  if (lastMove) { ctx.fillStyle = "rgba(255,210,63,.28)"; for (const [r, c] of [lastMove.path[0], lastMove.path[lastMove.path.length - 1]]) ctx.fillRect(c * CS, r * CS, CS, CS); }
+  const myTurn = !over && !anim && !(level && turn === -1);
+  if (myTurn) {
+    const movable = new Set(legal.map(m => m.path[0].join(",")));
+    if (legal.length && legal[0].caps.length) for (const k of movable) { const [r, c] = k.split(",").map(Number); ctx.strokeStyle = `rgba(225,29,46,${0.55 + Math.sin(t / 200) * 0.3})`; ctx.lineWidth = 4; ctx.strokeRect(c * CS + 3, r * CS + 3, CS - 6, CS - 6); }
+    if (sel) {
+      ctx.fillStyle = "rgba(94,200,255,.35)"; ctx.fillRect(sel[1] * CS, sel[0] * CS, CS, CS);
+      for (const m of legal.filter(m => m.path[0][0] === sel[0] && m.path[0][1] === sel[1])) {
+        const [r, c] = m.path[m.path.length - 1];
+        ctx.fillStyle = m.caps.length ? "rgba(225,29,46,.55)" : "rgba(34,197,94,.55)"; ctx.beginPath(); ctx.arc(c * CS + CS / 2, r * CS + CS / 2, CS * 0.16, 0, 6.29); ctx.fill();
+        if (m.path.length > 2) { ctx.strokeStyle = "rgba(225,29,46,.5)"; ctx.lineWidth = 3; ctx.setLineDash([6, 6]); ctx.beginPath(); m.path.forEach(([pr, pc], i) => i ? ctx.lineTo(pc * CS + CS / 2, pr * CS + CS / 2) : ctx.moveTo(pc * CS + CS / 2, pr * CS + CS / 2)); ctx.stroke(); ctx.setLineDash([]); }
+      }
+    }
+  }
+  for (let r = 0; r < N; r++) for (let c = 0; c < N; c++) {
+    if (!B[r][c]) continue;
+    const gone = anim && anim.removed.some(([a, b]) => a === r && b === c);
+    piece(c * CS + CS / 2, r * CS + CS / 2, B[r][c], gone ? 0.25 : 1, sel && sel[0] === r && sel[1] === c ? 6 : 0);
+  }
+  if (anim) {
+    const a = anim.m.path[anim.i], b = anim.m.path[anim.i + 1], k = Math.min(1, anim.t);
+    const e = k < 0.5 ? 2 * k * k : 1 - Math.pow(-2 * k + 2, 2) / 2;
+    piece((a[1] + (b[1] - a[1]) * e) * CS + CS / 2, (a[0] + (b[0] - a[0]) * e) * CS + CS / 2, anim.p, 1, Math.sin(k * Math.PI) * 14);
+  }
+  ctx.fillStyle = "rgba(60,30,10,.55)"; ctx.font = "800 11px Segoe UI, sans-serif"; ctx.textAlign = "left";
+  for (let i = 0; i < N; i++) { ctx.fillText("abcdefgh"[i], i * CS + 4, W - 4); ctx.fillText(String(N - i), 3, i * CS + 13); }
+}
+let last = performance.now();
+function loop(now) {
+  const dt = Math.min(0.05, (now - last) / 1000); last = now;
+  if (anim) {
+    const seg = anim.m.path[anim.i + 1], from = anim.m.path[anim.i], dist = Math.max(Math.abs(seg[0] - from[0]), Math.abs(seg[1] - from[1]));
+    anim.t += dt / (0.16 + dist * 0.05);
+    if (anim.t >= 1) {
+      if (anim.m.caps[anim.i]) { anim.removed.push(anim.m.caps[anim.i]); beep(300 - anim.i * 20, 0.08, "square", 0.04); } else beep(220, 0.06, "triangle", 0.05);
+      anim.i++; anim.t = 0;
+      if (anim.i >= anim.m.path.length - 1) { const { m, p } = anim; anim = null; endMove(m, p); }
+    }
+  }
+  draw(now); requestAnimationFrame(loop);
+}
+requestAnimationFrame(loop);
+
+cv.addEventListener("pointerdown", e => {
+  if (over || anim || (level && turn === -1)) return;
+  const r0 = cv.getBoundingClientRect(), c = Math.floor((e.clientX - r0.left) / r0.width * N), r = Math.floor((e.clientY - r0.top) / r0.height * N);
+  if (sel) {
+    const m = legal.find(m => m.path[0][0] === sel[0] && m.path[0][1] === sel[1] && m.path[m.path.length - 1][0] === r && m.path[m.path.length - 1][1] === c);
+    if (m) { play(m); return; }
+  }
+  if (legal.some(m => m.path[0][0] === r && m.path[0][1] === c)) { sel = [r, c]; beep(500, 0.04, "sine", 0.03); }
+  else if (side(B[r][c]) === turn && legal.length && legal[0].caps.length) { sel = null; $("status").textContent = "Almak zorunlu! Kırmızı çerçeveli taşlardan biriyle oyna."; beep(180, 0.12, "square", 0.03); }
+  else sel = null;
+});
+document.querySelectorAll("[data-m]").forEach(b => b.addEventListener("click", () => { level = +b.dataset.m; document.querySelectorAll("[data-m]").forEach(x => x.classList.toggle("on", x === b)); newGame(); }));
+$("new").addEventListener("click", newGame);
+newGame();
+})();
+</script>
+</body>
+</html>

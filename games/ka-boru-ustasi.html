@@ -1,0 +1,177 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
+<title>Boru Ustası</title>
+<meta name="description" content="Boruları çevir, ortadaki depodan çıkan suyu bütün çiçeklere ulaştır. Her bölümde tahta büyür; en az hamleyle çözmeye çalış!">
+<meta name="kumbara-tur" content="Bulmaca">
+<meta name="kumbara-boyut" content="m">
+<style>
+  html,body{margin:0;height:100%;overflow:hidden;font-family:"Segoe UI",system-ui,sans-serif;user-select:none;-webkit-user-select:none;touch-action:none}
+  body{display:flex;align-items:center;justify-content:center;background:radial-gradient(circle at 50% 25%,#9be7ff,#1f5f8a)}
+  canvas{display:block;border-radius:18px;box-shadow:0 20px 50px rgba(0,0,0,.4);margin-top:34px}
+</style>
+<script>window.WG_ESC="addEventListener('keydown',function(e){if(e.code==='Escape'||e.key==='Escape'){try{parent.postMessage('wg-exit','*')}catch(_){}}},true);";addEventListener('keydown',function(e){if(e.code==='Escape'||e.key==='Escape'){try{parent.postMessage('wg-exit','*')}catch(_){}}},true);</script></head>
+<body>
+<canvas id="c"></canvas>
+<script>
+(() => {
+"use strict";
+const W = 560, H = 780, BOX = 500, BX = 30, BY = 150;
+const cv = document.getElementById("c"), ctx = cv.getContext("2d");
+let K = 1, DPR = 1;
+function fit() {
+  DPR = Math.min(2, devicePixelRatio || 1);
+  K = Math.min((innerWidth - 16) / W, (innerHeight - 50) / H);
+  cv.width = W * K * DPR; cv.height = H * K * DPR; cv.style.width = W * K + "px"; cv.style.height = H * K + "px";
+}
+addEventListener("resize", fit); fit();
+let AC = null;
+function beep(f, d, type = "triangle", v = 0.04, slide = 0) {
+  if (!AC) return;
+  try { const o = AC.createOscillator(), g = AC.createGain(), t = AC.currentTime; o.type = type; o.frequency.setValueAtTime(f, t);
+    if (slide) o.frequency.exponentialRampToValueAtTime(Math.max(40, f + slide), t + d);
+    g.gain.setValueAtTime(v, t); g.gain.exponentialRampToValueAtTime(0.0001, t + d); o.connect(g); g.connect(AC.destination); o.start(t); o.stop(t + d); } catch (e) {}
+}
+const U = 1, R = 2, D = 4, L = 8, DIRS = [[U, 0, -1, D], [R, 1, 0, L], [D, 0, 1, U], [L, -1, 0, R]];
+const rot = m => ((m << 1) | (m >> 3)) & 15;
+let n = 4, cells = [], src = 0, level = 1, moves = 0, par = 0, wet = new Set(), state = "menu", t = 0, wetT = {}, bestMoves = {}, winT = 0, locked = new Set();
+try { bestMoves = JSON.parse(localStorage.getItem("boru_best") || "{}"); } catch (e) {}
+function generate(size) {
+  n = size; const N = n * n; const mask = new Array(N).fill(0);
+  src = Math.floor(n / 2) * n + Math.floor(n / 2);
+  // rastgele genişleyen ağaç (uçları çok, düz yolları az)
+  const inTree = new Set([src]), frontier = [];
+  const addF = i => { for (const [b, dx, dy, ob] of DIRS) { const x = i % n + dx, y = Math.floor(i / n) + dy; if (x >= 0 && y >= 0 && x < n && y < n) { const j = y * n + x; if (!inTree.has(j)) frontier.push([i, j, b, ob]); } } };
+  addF(src);
+  while (inTree.size < N) {
+    const k = Math.floor(Math.random() * frontier.length), [i, j, b, ob] = frontier.splice(k, 1)[0];
+    if (inTree.has(j)) continue;
+    // 4 bağlantılı karo olmasın
+    if ([1, 2, 4, 8].filter(q => mask[i] & q).length >= 3 && Math.random() < 0.85) { frontier.push([i, j, b, ob]); if (frontier.every(f => inTree.has(f[1]) || [1, 2, 4, 8].filter(q => mask[f[0]] & q).length >= 3)) { mask[i] |= b; mask[j] |= ob; inTree.add(j); addF(j); } continue; }
+    mask[i] |= b; mask[j] |= ob; inTree.add(j); addF(j);
+  }
+  cells = mask.map(m => { let r = Math.floor(Math.random() * 4), c = m; for (let k = 0; k < r; k++) c = rot(c); return { m: c, sol: m, ang: 0 }; });
+  // en az hamle: her karo için çözüme kaç saat yönü çevirme
+  par = 0; for (const c of cells) { let x = c.m, k = 0; while (x !== c.sol && k < 4) { x = rot(x); k++; } if (c.sol === 5 || c.sol === 10) k = Math.min(k, (k + 2) % 4); par += k; }
+  if (flow().size === N) generate(size);
+}
+function flow() {
+  const seen = new Set([src]), st = [src];
+  while (st.length) { const i = st.pop(), x = i % n, y = Math.floor(i / n); for (const [b, dx, dy, ob] of DIRS) { if (!(cells[i].m & b)) continue; const nx = x + dx, ny = y + dy; if (nx < 0 || ny < 0 || nx >= n || ny >= n) continue; const j = ny * n + nx; if (!seen.has(j) && (cells[j].m & ob)) { seen.add(j); st.push(j); } } }
+  return seen;
+}
+function sizeFor(l) { return Math.min(9, 3 + l); }
+function start(l) {
+  try { AC = AC || new (window.AudioContext || window.webkitAudioContext)(); AC.resume && AC.resume(); } catch (e) {}
+  level = l; generate(sizeFor(l)); moves = 0; locked = new Set(); state = "play"; recalc(true);
+}
+function recalc(silent) {
+  const nw = flow(); for (const i of nw) if (!wet.has(i)) wetT[i] = 0; wet = nw;
+  if (wet.size === n * n && state === "play") { state = "win"; winT = 0; const k = "L" + level; if (!bestMoves[k] || moves < bestMoves[k]) { bestMoves[k] = moves; try { localStorage.setItem("boru_best", JSON.stringify(bestMoves)); } catch (e) {} } [523, 659, 784, 1046, 1318].forEach((f, i) => setTimeout(() => beep(f, 0.14, "triangle", 0.05), i * 100)); }
+  else if (!silent) beep(300 + wet.size * 8, 0.05, "sine", 0.03);
+}
+function turn(i, dir = 1) {
+  if (state !== "play" || locked.has(i)) return;
+  const c = cells[i]; c.m = dir > 0 ? rot(c.m) : rot(rot(rot(c.m))); c.ang -= dir * Math.PI / 2; moves++;
+  recalc();
+}
+function update(dt) { t += dt; for (const c of cells) c.ang *= Math.pow(0.0001, dt); for (const k in wetT) wetT[k] = Math.min(1, wetT[k] + dt * 4); if (state === "win") winT += dt; }
+function rr(x, y, w, h, r) { ctx.beginPath(); if (ctx.roundRect) ctx.roundRect(x, y, w, h, r); else ctx.rect(x, y, w, h); }
+function text(s, x, y, size, fill = "#fff", align = "center") { ctx.font = `900 ${size}px Segoe UI, sans-serif`; ctx.textAlign = align; ctx.lineJoin = "round"; ctx.strokeStyle = "#0a2a40"; ctx.lineWidth = size / 5; ctx.strokeText(s, x, y); ctx.fillStyle = fill; ctx.fillText(s, x, y); }
+function drawCell(i) {
+  const cs = BOX / n, x = BX + (i % n) * cs, y = BY + Math.floor(i / n) * cs, c = cells[i], w = wet.has(i), k = w ? (wetT[i] ?? 1) : 0;
+  rr(x + 2, y + 2, cs - 4, cs - 4, cs * 0.14); ctx.fillStyle = locked.has(i) ? "#d9eef8" : "#f4fbff"; ctx.fill();
+  ctx.save(); ctx.translate(x + cs / 2, y + cs / 2); ctx.rotate(c.ang);
+  // çözüme göre değil, mevcut maskeye göre çiz (dönüş animasyonu ang ile)
+  const pw = cs * 0.26, len = cs / 2;
+  const col = w ? `rgb(${Math.round(150 - 120 * k)},${Math.round(160 + 20 * k)},${Math.round(170 + 85 * k)})` : "#8f9aa6";
+  for (const [b] of DIRS) if (c.m & b) {
+    const a = { 1: -Math.PI / 2, 2: 0, 4: Math.PI / 2, 8: Math.PI }[b];
+    ctx.save(); ctx.rotate(a);
+    ctx.fillStyle = "#5a6672"; ctx.fillRect(0, -pw / 2 - 2, len + 1, pw + 4);
+    ctx.fillStyle = col; ctx.fillRect(0, -pw / 2, len + 1, pw);
+    ctx.fillStyle = "rgba(255,255,255,.35)"; ctx.fillRect(0, -pw / 2 + 2, len, pw * 0.22);
+    ctx.fillStyle = "#5a6672"; ctx.fillRect(len - 5, -pw / 2 - 4, 4, pw + 8);
+    ctx.restore();
+  }
+  ctx.fillStyle = "#5a6672"; ctx.beginPath(); ctx.arc(0, 0, pw / 2 + 3, 0, 6.29); ctx.fill(); ctx.fillStyle = col; ctx.beginPath(); ctx.arc(0, 0, pw / 2 + 1, 0, 6.29); ctx.fill();
+  ctx.restore();
+  const deg = [1, 2, 4, 8].filter(b => c.m & b).length;
+  if (i === src) {
+    ctx.save(); ctx.translate(x + cs / 2, y + cs / 2);
+    rr(-cs * 0.3, -cs * 0.32, cs * 0.6, cs * 0.6, cs * 0.1); ctx.fillStyle = "#2f8bff"; ctx.fill(); ctx.strokeStyle = "#1a4a8a"; ctx.lineWidth = 3; ctx.stroke();
+    ctx.fillStyle = "rgba(255,255,255,.6)"; ctx.fillRect(-cs * 0.22, -cs * 0.22, cs * 0.12, cs * 0.3);
+    ctx.fillStyle = "#fff"; ctx.beginPath(); ctx.moveTo(0, -cs * 0.16); ctx.quadraticCurveTo(cs * 0.12, 0, 0, cs * 0.12); ctx.quadraticCurveTo(-cs * 0.12, 0, 0, -cs * 0.16); ctx.fill();
+    ctx.restore();
+  } else if (deg === 1) {
+    // çiçek: suya kavuşunca açar
+    ctx.save(); ctx.translate(x + cs / 2, y + cs / 2);
+    rr(-cs * 0.17, -cs * 0.02, cs * 0.34, cs * 0.24, 5); ctx.fillStyle = "#c0602a"; ctx.fill();
+    const bloom = w ? k : 0, s = cs * (0.1 + bloom * 0.08);
+    ctx.strokeStyle = w ? "#3ccf4e" : "#8a9a6a"; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(0, -cs * 0.14); ctx.stroke();
+    if (w) { for (let p = 0; p < 5; p++) { const a = p * 1.256 + t; ctx.fillStyle = ["#ff7ad9", "#ffd23f", "#ff5a5f", "#b45cff"][i % 4]; ctx.beginPath(); ctx.arc(Math.cos(a) * s * 0.7, -cs * 0.2 + Math.sin(a) * s * 0.7, s * 0.55, 0, 6.29); ctx.fill(); } ctx.fillStyle = "#ffd23f"; ctx.beginPath(); ctx.arc(0, -cs * 0.2, s * 0.45, 0, 6.29); ctx.fill(); }
+    else { ctx.fillStyle = "#a0a07a"; ctx.beginPath(); ctx.ellipse(0, -cs * 0.18, s * 0.5, s * 0.8, 0, 0, 6.29); ctx.fill(); }
+    ctx.restore();
+  }
+  if (locked.has(i)) { ctx.fillStyle = "#1f5f8a"; ctx.beginPath(); ctx.arc(x + cs - 10, y + 10, 4, 0, 6.29); ctx.fill(); }
+}
+const BTN = [];
+function draw() {
+  ctx.setTransform(DPR * K, 0, 0, DPR * K, 0, 0);
+  const g = ctx.createLinearGradient(0, 0, 0, H); g.addColorStop(0, "#e3f6ff"); g.addColorStop(1, "#b6e3f7"); ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+  BTN.length = 0;
+  text("BORU USTASI", 30, 52, 32, "#ffd23f", "left");
+  if (state !== "menu") {
+    const leaves = cells.filter((c, i) => i !== src && [1, 2, 4, 8].filter(b => c.m & b).length === 1);
+    const flowers = cells.reduce((a, c, i) => a + (i !== src && [1, 2, 4, 8].filter(b => c.sol & b).length === 1 ? 1 : 0), 0), wetFlowers = [...wet].filter(i => i !== src && [1, 2, 4, 8].filter(b => cells[i].sol & b).length === 1 && [1, 2, 4, 8].filter(b => cells[i].m & b).length === 1).length;
+    const pw = (W - 60 - 20) / 3;
+    [["BÖLÜM", String(level)], ["HAMLE", moves + (par ? " / " + par : "")], ["SU", Math.round(wet.size / (n * n) * 100) + "%"]].forEach(([l, v], i) => { const x = 30 + i * (pw + 10); rr(x, 70, pw, 56, 14); ctx.fillStyle = "rgba(255,255,255,.75)"; ctx.fill(); ctx.fillStyle = "#1f5f8a"; ctx.font = "800 11px Segoe UI"; ctx.textAlign = "center"; ctx.fillText(l, x + pw / 2, 88); text(v, x + pw / 2, 116, 22, "#fff"); });
+    rr(BX - 10, BY - 10, BOX + 20, BOX + 20, 18); ctx.fillStyle = "#1f5f8a"; ctx.fill();
+    for (let i = 0; i < n * n; i++) drawCell(i);
+    ctx.fillStyle = "#1f5f8a"; ctx.font = "700 13px Segoe UI"; ctx.textAlign = "center";
+    ctx.fillText("Karoya dokun: döndür   ·   Sağ tık ya da uzun bas: sabitle", W / 2, BY + BOX + 34);
+    const bw = 150; [["YENİDEN KARIŞTIR", "re"], ["MENÜ", "menu"]].forEach(([l, id], i) => { const x = W / 2 - bw - 6 + i * (bw + 12), y = BY + BOX + 50; BTN.push({ x, y, w: bw, h: 40, id }); rr(x, y, bw, 40, 20); ctx.fillStyle = i ? "#fff" : "#ffd23f"; ctx.fill(); ctx.fillStyle = "#3a2400"; ctx.font = "800 13px Segoe UI"; ctx.fillText(l, x + bw / 2, y + 25); });
+  }
+  if (state === "win") {
+    const a = Math.min(1, winT * 2); ctx.globalAlpha = a; ctx.fillStyle = "rgba(227,246,255,.85)"; ctx.fillRect(0, BY + 120, W, 260); ctx.globalAlpha = 1;
+    text("ÇİÇEKLER SULANDI!", W / 2, BY + 190, 38, "#ffd23f"); ctx.fillStyle = "#1f5f8a"; ctx.font = "800 17px Segoe UI"; ctx.textAlign = "center"; ctx.fillText(moves + " hamle  ·  en az " + par + "  ·  en iyin " + (bestMoves["L" + level] ?? moves), W / 2, BY + 226);
+    const stars = moves <= par ? 3 : moves <= par * 1.5 ? 2 : 1;
+    for (let i = 0; i < 3; i++) { ctx.save(); ctx.translate(W / 2 - 50 + i * 50, BY + 262); ctx.fillStyle = i < stars ? "#ffd23f" : "rgba(31,95,138,.2)"; ctx.beginPath(); for (let k = 0; k < 10; k++) { const r = k % 2 ? 8 : 19, an = -Math.PI / 2 + k * Math.PI / 5; ctx.lineTo(Math.cos(an) * r, Math.sin(an) * r); } ctx.fill(); ctx.restore(); }
+    const x = W / 2 - 110, y = BY + 300; BTN.push({ x, y, w: 220, h: 54, id: "next" }); rr(x, y, 220, 54, 27); ctx.fillStyle = "#ffd23f"; ctx.fill(); ctx.fillStyle = "#3a2400"; ctx.font = "900 19px Segoe UI"; ctx.fillText("SONRAKİ BÖLÜM", W / 2, y + 34);
+  }
+  if (state === "menu") {
+    text("BORU", W / 2, 200, 72, "#ffd23f"); text("USTASI", W / 2, 262, 54, "#fff");
+    ctx.fillStyle = "#1f5f8a"; ctx.font = "700 15px Segoe UI"; ctx.textAlign = "center";
+    ["Ortadaki mavi depodan su çıkıyor.", "Boruları döndürerek suyu bütün karolara ulaştır.", "Uçlardaki çiçekler su gelince açar.", "Her bölümde tahta büyür."].forEach((l, i) => ctx.fillText(l, W / 2, 310 + i * 26));
+    const x = W / 2 - 110, y = 440; BTN.push({ x, y, w: 220, h: 56, id: "start" }); rr(x, y, 220, 56, 28); ctx.fillStyle = "#ffd23f"; ctx.fill(); ctx.fillStyle = "#3a2400"; ctx.font = "900 20px Segoe UI"; ctx.fillText("BAŞLA", W / 2, y + 35);
+    const lv = Object.keys(bestMoves).length; if (lv) { ctx.fillStyle = "#1f5f8a"; ctx.font = "700 13px Segoe UI"; ctx.fillText(lv + " bölüm tamamlandı", W / 2, y + 80); }
+  }
+}
+let lastT = performance.now();
+function loop(now) { const dt = Math.min(0.05, (now - lastT) / 1000); lastT = now; update(dt); draw(); requestAnimationFrame(loop); }
+requestAnimationFrame(loop);
+function toG(e) { const r = cv.getBoundingClientRect(); return { x: (e.clientX - r.left) / r.width * W, y: (e.clientY - r.top) / r.height * H }; }
+let press = null;
+cv.addEventListener("contextmenu", e => e.preventDefault());
+cv.addEventListener("pointerdown", e => {
+  const p = toG(e);
+  for (const b of BTN) if (p.x >= b.x && p.x <= b.x + b.w && p.y >= b.y && p.y <= b.y + b.h) {
+    if (b.id === "start") start(Math.max(1, Object.keys(bestMoves).length + 1 > 1 ? 1 : 1)); else if (b.id === "next") start(level + 1); else if (b.id === "re") start(level); else if (b.id === "menu") state = "menu";
+    return;
+  }
+  if (state !== "play") return;
+  const cs = BOX / n, x = Math.floor((p.x - BX) / cs), y = Math.floor((p.y - BY) / cs);
+  if (x < 0 || y < 0 || x >= n || y >= n) return;
+  const i = y * n + x;
+  if (e.button === 2) { locked.has(i) ? locked.delete(i) : locked.add(i); beep(400, 0.04, "sine", 0.03); return; }
+  press = { i, t: performance.now(), done: false };
+  press.timer = setTimeout(() => { if (press && press.i === i) { locked.has(i) ? locked.delete(i) : locked.add(i); press.done = true; beep(400, 0.04, "sine", 0.03); } }, 450);
+});
+cv.addEventListener("pointerup", () => { if (!press) return; clearTimeout(press.timer); if (!press.done) { turn(press.i); beep(600, 0.03, "square", 0.02); } press = null; });
+addEventListener("keydown", e => { if ((e.code === "Space" || e.code === "Enter") && state !== "play") start(state === "win" ? level + 1 : 1); });
+})();
+</script>
+</body>
+</html>

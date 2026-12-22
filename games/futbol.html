@@ -1,0 +1,600 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1.0,user-scalable=no">
+<title>Efsane Kafa Futbolu - Dengelenmiş Sürüm</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0;user-select:none}
+html,body{width:100vw;height:100vh;background:#050505;color:#fff;font-family:Segoe UI,Arial,sans-serif;overflow:hidden}
+
+/* MENÜ EKRANI (TAM EKRAN) */
+.screen-menu{width:100vw;height:100vh;display:flex;justify-content:center;align-items:center;padding:15px;overflow:hidden}
+.panel{width:100vw;height:100vh;background:linear-gradient(135deg,#111,#070707);border-radius:0;padding:25px;display:flex;flex-direction:column;gap:12px;overflow-y:auto}
+h1{margin:0 0 2px;text-align:center;font-size:32px;text-shadow:0 0 15px #00ffcc}
+.sub{text-align:center;color:#aaa;margin:0 0 10px;font-size:14px}
+.hidden{display:none!important}
+
+/* CARD VE NESNE DÜZENLERİ */
+.card{background:rgba(255,255,255,.05);border:1px solid #444;border-radius:12px;padding:16px;display:flex;flex-direction:column;gap:10px}
+.card h3{margin:0 0 4px;color:#00ffcc;font-size:18px;border-bottom:1px solid #333;padding-bottom:6px}
+button{padding:12px 16px;border:0;border-radius:8px;font-weight:bold;cursor:pointer;width:100%;font-size:14px;transition:0.2s}
+button:hover{opacity:0.9;transform:scale(0.99)}
+.primary{background:linear-gradient(90deg,#00ffcc,#0066ff);color:#000;font-size:15px}
+.green{background:#27ae60;color:#fff}.gold{background:#ffd700;color:#111}.dark{background:#333;color:#fff}.red{background:#e74c3c;color:#fff}
+button:disabled{background:#555;color:#999;cursor:not-allowed;transform:none}
+.center{text-align:center}
+
+/* SEÇİM EKRANI DÜZENİ */
+.setup-container{display:grid;grid-template-columns:260px 1fr;gap:20px;text-align:left;width:100%}
+@media (max-width:700px){ .setup-container{grid-template-columns:1fr} }
+
+.league-sidebar{max-height:60vh;overflow-y:auto;display:flex;flex-direction:column;gap:6px;padding-right:4px}
+.league-sidebar::-webkit-scrollbar,.team-grid::-webkit-scrollbar,.scroll-vertical::-webkit-scrollbar{width:6px}
+.league-sidebar::-webkit-scrollbar-thumb,.team-grid::-webkit-scrollbar-thumb,.scroll-vertical::-webkit-scrollbar-thumb{background:#00ffcc;border-radius:3px}
+.league-btn{background:#181818;color:#ccc;padding:12px;border:1px solid #333;border-radius:8px;text-align:left;font-size:14px;cursor:pointer}
+.league-btn:hover,.league-btn.active{background:#00ffcc22;color:#00ffcc;border-color:#00ffcc}
+
+.team-grid{display:grid;grid-template-columns:repeat(auto-fill, minmax(140px, 1fr));gap:10px;max-height:60vh;overflow-y:auto;padding:2px}
+.club{padding:12px 8px;border:1px solid #555;border-radius:8px;cursor:pointer;text-align:center;background:#161616;font-size:13px;font-weight:bold;display:flex;align-items:center;justify-content:center}
+.club:hover,.club.selected{border:2px solid #00ffcc;box-shadow:0 0 10px rgba(0,255,204,.3);color:#00ffcc;background:#00ffcc11}
+
+.tabs-vertical{display:flex;gap:6px;margin:6px 0}
+.tabs-vertical button{background:#181818;color:#ccc;font-size:13px;padding:8px;border:1px solid #333;border-radius:6px}
+.tabs-vertical button.active{background:#00ffcc;color:#000;font-weight:bold;border-color:#00ffcc}
+
+.stat-list-vertical{display:flex;flex-direction:column;gap:8px}
+.stat-item{display:flex;justify-content:space-between;align-items:center;padding:10px;background:rgba(255,255,255,0.03);border-radius:6px;border-left:4px solid #00ffcc;font-size:13px}
+.stat-item span{color:#bbb}
+.stat-item b{color:#fff;font-size:14px}
+
+table{width:100%;border-collapse:collapse;margin-top:4px;font-size:13px}
+th,td{padding:8px 6px;border-bottom:1px solid #222;text-align:center}
+th{color:#00ffcc;background:#151515}.me{background:#14352f;font-weight:bold}
+
+.scroll-vertical{max-height:300px;overflow-y:auto}
+.continue-box{margin-top:10px;background:rgba(0,255,204,0.08);border:1.5px solid #00ffcc;border-radius:10px;padding:12px;text-align:center}
+
+/* OYUN EKRANI */
+#game{position:fixed;top:0;left:0;width:100vw;height:100vh;background:#000;z-index:100}
+#canvas{width:100vw;height:100vh;display:block}
+#scoreboard{position:absolute;top:15px;left:50%;transform:translateX(-50%);background:rgba(0,0,0,0.85);border:2px solid #00ffcc;border-radius:12px;padding:8px 20px;font-size:18px;font-weight:bold;z-index:101;white-space:nowrap;box-shadow:0 0 20px rgba(0,255,204,0.3)}
+#spiker{position:absolute;bottom:20px;left:50%;transform:translateX(-50%);background:rgba(0,0,0,0.8);border:1px solid #ffd700;border-radius:20px;padding:6px 18px;color:#ffd700;font-weight:bold;font-size:13px;z-index:101;white-space:nowrap}
+#quitBtn{position:absolute;top:15px;right:15px;z-index:101;width:auto;padding:8px 16px;font-size:12px;background:rgba(231,76,60,0.8)}
+</style>
+<script>window.WG_ESC="addEventListener('keydown',function(e){if(e.code==='Escape'||e.key==='Escape'){try{parent.postMessage('wg-exit','*')}catch(_){}}},true);";addEventListener('keydown',function(e){if(e.code==='Escape'||e.key==='Escape'){try{parent.postMessage('wg-exit','*')}catch(_){}}},true);</script></head>
+<body>
+
+<div id="menu" class="screen-menu">
+  <div class="panel">
+    <h1>⚽ EFSANE KAFA FUTBOLU</h1>
+    <p class="sub">Tüm Ligler ve Takımlar • Dengelenmiş Oynanış</p>
+    <div id="menuContent"></div>
+  </div>
+</div>
+
+<div id="game" class="hidden">
+  <div id="scoreboard"><span id="gHome">SEN</span> <span id="s1">0</span> - <span id="s2">0</span> <span id="gAway">RAKİP</span> | ⏱ <span id="timer">90</span></div>
+  <div id="spiker">Maç başlıyor!</div>
+  <button id="quitBtn" class="red" onclick="quitMatch()">Maçtan Çık</button>
+  <canvas id="canvas"></canvas>
+</div>
+
+<script>
+const leagues={
+"🇹🇷 Süper Lig":[
+  "GALATASARAY","FENERBAHÇE","BEŞİKTAŞ","TRABZONSPOR","BAŞAKŞEHİR","KASIMPAŞA",
+  "EYÜPSPOR","GÖZTEPE","SAMSUNSPOR","ÇAYKUR RİZESPOR","KONYASPOR","KOCAELİSPOR",
+  "ALANYASPOR","GAZİANTEP FK","GENÇLERBİRLİĞİ","ERZURUMSPOR FK","AMED SK","ÇORUM FK"
+],
+"🇹🇷 TFF 1. Lig":[
+  "ANKARAGÜCÜ","FATİH KARAGÜMRÜK","KAYSERİSPOR","ANTALYASPOR","BODRUM FK","IĞDIR FK",
+  "SAKARYASPOR","BOLUSPOR","BANDIRMASPOR","ADEMOĞLU ÜMRANİYESPOR","MANİSA FK","KEÇİÖRENGÜCÜ",
+  "ŞANLIURFASPOR","ÇORUM FK","PENDİKSPOR","ADANASPOR","YENİ MALATYASPOR","SARIYER",
+  "BUCASPOR 1928","VANSPOR FK"
+],
+"🏴󠁧󠁢󠁥󠁮󠁧󠁿 Premier League":[
+  "MANCHESTER CITY","ARSENAL","LIVERPOOL","ASTON VILLA","TOTTENHAM","CHELSEA",
+  "NEWCASTLE UNITED","MANCHESTER UNITED","WEST HAM","CRYSTAL PALACE","BRIGHTON",
+  "BOURNEMOUTH","FULHAM","WOLVES","EVERTON","BRENTFORD","NOTTINGHAM FOREST",
+  "LEICESTER CITY","IPSWICH TOWN","SOUTHAMPTON"
+],
+"🇪🇸 La Liga":[
+  "REAL MADRID","BARCELONA","GIRONA","ATLÉTICO MADRID","ATHLETIC BILBAO","REAL SOCIEDAD",
+  "REAL BETIS","VILLARREAL","VALENCIA","ALAVÉS","OSASUNA","GETAFE",
+  "CELTA VIGO","SEVILLA","MALLORCA","LAS PALMAS","RAYO VALLECANO","LEGANÉS",
+  "REAL VALLADOLID","ESPANYOL"
+],
+"🇮🇹 Serie A":[
+  "INTER","MILAN","JUVENTUS","ATALANTA","BOLOGNA","ROMA",
+  "LAZIO","FIORENTINA","TORINO","NAPOLI","GENOA","MONZA",
+  "VERONA","LECCE","PARMA","COMO","CAGLIARI","EMPOLI",
+  "UDINESE","VENEZIA"
+],
+"🇩🇪 Bundesliga":[
+  "BAYERN MÜNİH","BAYER LEVERKUSEN","STUTTGART","RB LEIPZIG","BORUSSIA DORTMUND",
+  "FRANKFURT","HOFFENHEIM","HEIDENHEIM","WERDER BREMEN","FREIBURG","AUGSBURG",
+  "WOLFSBURG","MAINZ 05","GLADBACH","UNION BERLIN","BOCHUM","ST. PAULI","HOLSTEIN KIEL"
+]
+};
+
+const colors={
+"GALATASARAY":["#a90429","#f8b217"],"FENERBAHÇE":["#001a4d","#f1c40f"],"BEŞİKTAŞ":["#111111","#ffffff"],"TRABZONSPOR":["#800020","#00bfff"],
+"ARSENAL":["#db0007","#ffffff"],"REAL MADRID":["#ffffff","#111111"],"BARCELONA":["#a50044","#004d98"],"BAYERN MÜNİH":["#dc052d","#ffffff"],
+"MANCHESTER CITY":["#6cabdd","#ffffff"],"LIVERPOOL":["#c8102e","#ffd700"],"INTER":["#0053a0","#000000"],"MILAN":["#fb090b","#000000"]
+};
+
+const classes={
+ROOKIE:{name:"Çaylak",cost:0,r:24,spd:0,jmp:0,kck:0,icon:"👶"},
+SPEED:{name:"Fırtına",cost:150,r:22,spd:0.4,jmp:0.2,kck:-0.3,icon:"⚡"},
+TANK:{name:"Tank",cost:150,r:30,spd:-0.3,jmp:-0.3,kck:0.6,icon:"🧱"},
+SNIPER:{name:"Keskin Nişancı",cost:250,r:24,spd:-0.1,jmp:0,kck:1.0,icon:"🎯"},
+LEGEND:{name:"Efsane",cost:600,r:26,spd:0.5,jmp:0.4,kck:0.8,icon:"👑"}
+};
+
+function fresh(){
+return {league:null,team:null,gold:100,roster:["ROOKIE"],active:"ROOKIE",
+lvlSpd:1,lvlJmp:1,lvlKck:1,lvlStm:1,week:1,played:0,wins:0,draws:0,losses:0,gf:0,ga:0,
+goals:0,assists:0,clean:0,trophies:0,schedule:[],table:{},scorers:{}};
+}
+
+let data;try{data=JSON.parse(localStorage.getItem("ekf_career"))||fresh()}catch(e){data=fresh()}
+let viewState = "SELECT_SCREEN"; 
+let currentTab = "table";
+let tempSelectedLeague = Object.keys(leagues)[0];
+let tempSelectedTeam = null;
+
+function save(){localStorage.setItem("ekf_career",JSON.stringify(data))}
+function esc(s){return String(s).replace(/[&<>"']/g,m=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[m]))}
+
+function initLeague(){
+data.schedule=[];data.table={};data.scorers={};data.week=1;data.played=0;data.wins=0;data.draws=0;data.losses=0;data.gf=0;data.ga=0;data.goals=0;data.clean=0;
+leagues[data.league].forEach(t=>data.table[t]={o:0,g:0,b:0,m:0,av:0,p:0,gf:0,ga:0});makeSchedule();save()
+}
+
+function makeSchedule(){
+const teams=leagues[data.league];const others=teams.filter(x=>x!==data.team);
+data.schedule=[];
+let totalWeeks = (teams.length - 1) * 2;
+for(let w=1;w<=totalWeeks;w++){let opp=others[(w-1)%others.length];data.schedule.push({week:w,opp,home:w%2===1})}
+}
+
+function render(){
+let c=document.getElementById("menuContent");
+
+if(viewState === "SELECT_SCREEN"){
+let hasSave = data.league && data.team;
+let totalWeeks = data.league ? (leagues[data.league].length - 1) * 2 : 34;
+let continueHtml = hasSave ? `
+<div class="continue-box">
+  <p style="margin:0 0 6px;color:#ccc;font-size:13px">Kayıtlı Kariyer: <b>${esc(data.team)}</b> (${esc(data.league)}) — Hafta ${data.week}/${totalWeeks}</p>
+  <button class="primary" onclick="continueCareer()">▶️ KARİYERE DEVAM ET</button>
+</div>
+` : '';
+
+c.innerHTML=`
+<div class="card">
+<h3 class="center" style="margin-bottom:6px">🏆 ${hasSave ? 'Yeni Kariyer Başlat (Üzerine Yazılır)' : 'Yeni Kariyer Başlat'}</h3>
+<div class="setup-container">
+  <div class="league-sidebar">
+    ${Object.keys(leagues).map(l=>`
+      <button class="league-btn ${l===tempSelectedLeague?'active':''}" onclick="selectLeagueCategory('${l}')">${l} (${leagues[l].length})</button>
+    `).join('')}
+  </div>
+  <div>
+    <h4 style="margin:0 0 8px;color:#00ffcc;font-size:14px">${tempSelectedLeague} - Takım Seç:</h4>
+    <div class="team-grid">
+      ${leagues[tempSelectedLeague].map(t=>`
+        <div class="club ${t===tempSelectedTeam?'selected':''}" onclick="selectTeamChoice('${t.replace(/'/g,"\\'")}')">${t}</div>
+      `).join('')}
+    </div>
+    <div class="center" style="margin-top:14px;display:flex;flex-direction:column;gap:6px">
+      <button class="primary" ${!tempSelectedTeam?'disabled':''} onclick="startNewCareer()">🚀 BAŞLAT</button>
+      ${continueHtml}
+    </div>
+  </div>
+</div>
+</div>`;
+return;
+}
+
+const next=data.schedule.find(x=>x.week===data.week);
+let totalWeeks = (leagues[data.league].length - 1) * 2;
+
+c.innerHTML=`
+<h2 class="center" style="font-size:22px;margin:0">👤 ${esc(data.team)}</h2>
+<p class="sub" style="margin-bottom:8px">${esc(data.league)}</p>
+
+<div style="display:flex;flex-direction:column;gap:12px">
+  <div class="card">
+    <h3>📅 Sezon Durumu</h3>
+    <div class="stat-list-vertical">
+      <div class="stat-item"><span>Mevcut Hafta</span><b>${data.week<=totalWeeks?data.week:"Sezon Sonu"} / ${totalWeeks}</b></div>
+      <div class="stat-item"><span>Gelecek Maç</span><b>${next?`${data.team} ${next.home?'vs':'@'} ${next.opp}`:"Sezon Tamamlandı"}</b></div>
+    </div>
+    ${next?`<button class="primary" style="margin-top:6px" onclick="startMatch()">⚽ MAÇA ÇIK</button>`:""}
+  </div>
+
+  <div class="card">
+    <h3>💰 Kulüp Bütçesi & Gelişim</h3>
+    <div class="stat-item" style="margin-bottom:6px"><span>Kasa</span><b style="color:#ffd700">${data.gold} 💰</b></div>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
+      <button class="gold" onclick="upgrade('lvlSpd')">⚡ Hız (Lv.${data.lvlSpd})</button>
+      <button class="gold" onclick="upgrade('lvlJmp')">🦘 Zıplama (Lv.${data.lvlJmp})</button>
+      <button class="gold" onclick="upgrade('lvlKck')">🎯 Şut (Lv.${data.lvlKck})</button>
+      <button class="gold" onclick="upgrade('lvlStm')">🔋 Kondisyon (Lv.${data.lvlStm})</button>
+    </div>
+  </div>
+
+  <div class="card">
+    <h3>📊 Lig Detayları</h3>
+    <div class="tabs-vertical">
+      <button class="${currentTab==='table'?'active':''}" onclick="switchTab('table')">📊 Puan</button>
+      <button class="${currentTab==='stats'?'active':''}" onclick="switchTab('stats')">📈 İstatistik</button>
+      <button class="${currentTab==='scorers'?'active':''}" onclick="switchTab('scorers')">⚽ Goller</button>
+      <button class="${currentTab==='roster'?'active':''}" onclick="switchTab('roster')">⭐ Oyuncu</button>
+    </div>
+    <div id="tabArea"></div>
+  </div>
+
+  <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
+    <button class="dark" onclick="openMenuSelect()">⬅️ Ana Menü</button>
+    <button class="red" onclick="resetCareer()">⚠️ Sıfırla</button>
+  </div>
+</div>`;
+
+renderTabContent();
+}
+
+function switchTab(tab){ currentTab = tab; render(); }
+
+function renderTabContent(){
+let a=document.getElementById("tabArea");if(!a)return;
+
+if(currentTab==="table"){
+a.innerHTML=`
+<div class="scroll-vertical">
+<table>
+<tr><th>#</th><th>Takım</th><th>O</th><th>G</th><th>B</th><th>M</th><th>AV</th><th>P</th></tr>
+${Object.entries(data.table).sort((a,b)=>b[1].p-a[1].p||b[1].av-a[1].av||b[1].gf-a[1].gf).map(([t,v],i)=>`
+<tr class="${t===data.team?'me':''}">
+  <td>${i+1}</td>
+  <td style="text-align:left;padding-left:6px">${t}</td>
+  <td>${v.o}</td>
+  <td>${v.g}</td>
+  <td>${v.b}</td>
+  <td>${v.m}</td>
+  <td>${v.av}</td>
+  <td><b>${v.p}</b></td>
+</tr>`).join("")}
+</table>
+</div>`;
+}
+
+if(currentTab==="stats"){
+a.innerHTML=`
+<div class="stat-list-vertical">
+  <div class="stat-item"><span>Oynanan Maç</span><b>${data.played}</b></div>
+  <div class="stat-item"><span>Galibiyet / Beraberlik / Mağlubiyet</span><b><span style="color:#27ae60">${data.wins}</span> / <span style="color:#ffd700">${data.draws}</span> / <span style="color:#e74c3c">${data.losses}</span></b></div>
+  <div class="stat-item"><span>Atılan / Yenilen Gol</span><b>${data.gf} / ${data.ga} (AV: ${data.gf - data.ga})</b></div>
+  <div class="stat-item"><span>Golsüz Maç (Clean Sheet)</span><b>${data.clean}</b></div>
+</div>`;
+}
+
+if(currentTab==="scorers"){
+a.innerHTML=`
+<div class="scroll-vertical">
+<table>
+<tr><th>#</th><th>Oyuncu / Takım</th><th>Gol</th></tr>
+${Object.entries(data.scorers).sort((a,b)=>b[1]-a[1]).map((x,i)=>`
+<tr><td>${i+1}</td><td style="text-align:left;padding-left:8px">${x[0]}</td><td><b>${x[1]}</b></td></tr>
+`).join("")||"<tr><td colspan=3>Henüz atılan gol yok.</td></tr>"}
+</table>
+</div>`;
+}
+
+if(currentTab==="roster"){
+a.innerHTML=`
+<div class="stat-list-vertical">
+  <div class="stat-item"><span>Aktif Karakter</span><b>${classes[data.active].icon} ${classes[data.active].name}</b></div>
+  ${Object.entries(classes).map(([k,v])=>`
+    <button class="${data.roster.includes(k)?'green':'gold'}" ${data.roster.includes(k)?'':'disabled'} onclick="data.active='${k}';save();render()">
+      ${v.icon} ${v.name}${data.roster.includes(k)?'(Kullan)':`(${v.cost} Altın)`}
+    </button>
+  `).join("")}
+</div>`;
+}
+}
+
+function selectLeagueCategory(l){tempSelectedLeague=l;tempSelectedTeam=null;render()}
+function selectTeamChoice(t){tempSelectedTeam=t;render()}
+
+function continueCareer(){ viewState = "CAREER_HUB"; render(); }
+function openMenuSelect(){ viewState = "SELECT_SCREEN"; render(); }
+
+function startNewCareer(){
+if(!tempSelectedLeague || !tempSelectedTeam) return;
+if(data.league && data.team){
+  if(!confirm("Mevcut kariyerinizin üzerine yazılacak. Devam etmek istiyor musunuz?")) return;
+}
+data = fresh();
+data.league = tempSelectedLeague;
+data.team = tempSelectedTeam;
+initLeague();
+viewState = "CAREER_HUB";
+render();
+}
+
+function resetCareer(){
+if(confirm("Mevcut kariyeriniz tamamen silinecek. Emin misiniz?")){
+data=fresh();
+tempSelectedTeam=null;
+save();
+viewState = "SELECT_SCREEN";
+render();
+}
+}
+
+function upgrade(id){let lvl=data[id],cost=[0,50,100,200,400][lvl]||999;if(lvl>=5)return;if(data.gold>=cost){data.gold-=cost;data[id]++;save();render()}}
+
+/* MAÇ MOTORU VE DENGELENMİŞ SİSTEM */
+const cv=document.getElementById("canvas"),ctx=cv.getContext("2d"),keys={};
+let W = 800, H = 500;
+let p,ball,opp,gameTimer,gameOver=false,matchHome=true,matchOpp="",matchScore=0,raf;
+
+function resizeCanvas(){
+  cv.width = window.innerWidth;
+  cv.height = window.innerHeight;
+}
+window.addEventListener("resize", resizeCanvas);
+
+addEventListener("keydown",e=>{keys[e.code]=true;if(["Space","ArrowUp","ArrowDown"].includes(e.code))e.preventDefault()});
+addEventListener("keyup",e=>keys[e.code]=false);
+
+function startMatch(){
+const m=data.schedule.find(x=>x.week===data.week);if(!m)return;matchOpp=m.opp;matchHome=m.home;gameOver=false;
+document.getElementById("menu").classList.add("hidden");
+document.getElementById("game").classList.remove("hidden");
+resizeCanvas();
+
+let pc=classes[data.active],base=colors[data.team]||["#0055ff","#ffffff"];
+p={x:matchHome?120:680,y:400,r:pc.r,vx:0,vy:0,jumps:0,score:0,team:base,isPlayer:true,faceDir:matchHome?1:-1};
+opp={x:matchHome?680:120,y:400,r:24,vx:0,vy:0,jumps:0,team:colors[matchOpp]||["#cc0000","#ffffff"],isPlayer:false,faceDir:matchHome?-1:1};
+ball={x:400,y:200,r:12,vx:(Math.random()-.5)*1.5,vy:0};
+matchScore=0;
+
+document.getElementById("s1").innerText=0;
+document.getElementById("s2").innerText=0;
+document.getElementById("gHome").innerText=data.team.slice(0,3);
+document.getElementById("gAway").innerText=matchOpp.slice(0,3);
+document.getElementById("timer").innerText=90;
+document.getElementById("spiker").innerText="Maç başladı!";
+
+let t=90;clearInterval(gameTimer);
+gameTimer=setInterval(()=>{t--;document.getElementById("timer").innerText=t;if(t<=0)finishMatch()},1000);
+cancelAnimationFrame(raf);loop()}
+
+function kick(pl){
+  if(Math.hypot(ball.x-pl.x,ball.y-pl.y)<pl.r+ball.r+14){
+    let dir = pl.faceDir;
+    // DENGELENDİ: Şut aşırı kavis almıyor, yatay güç artırıldı
+    ball.vx = dir * (6.0 + Math.random()*2);
+    ball.vy = -3.5 - Math.random()*1.0;
+    if(pl===p) matchScore++;
+  }
+}
+
+function updateAI(){
+  let targetX = ball.x;
+  let myGoal = matchHome ? 0 : W;
+  
+  if(Math.abs(ball.x - myGoal) < 150){ targetX = ball.x + (matchHome ? 25 : -25); } 
+  else { targetX = ball.x; }
+  
+  if(opp.x < targetX - 8) opp.vx = 2.1;
+  else if(opp.x > targetX + 8) opp.vx = -2.1;
+  else opp.vx = 0;
+
+  // DENGELENDİ: Rakip sürekli kusursuz zıplayamıyor (%40 rastgele kısıtlama)
+  let distToBall = Math.hypot(ball.x - opp.x, ball.y - opp.y);
+  if(distToBall < 65 && ball.y < opp.y && opp.jumps < 2 && Math.random() < 0.6){
+    opp.vy = -7.2;
+    opp.jumps++;
+  }
+  if(distToBall < opp.r + ball.r + 10){ kick(opp); }
+}
+
+function loop(){updateGame();drawGame();if(!gameOver)raf=requestAnimationFrame(loop)}
+
+function updateGame(){
+const speed = 2.6 + (data.lvlSpd * 0.2) + classes[data.active].spd;
+// DENGELENDİ: Oyuncunun zıplama gücü artırıldı, defans yapmak kolaylaştırıldı
+const jumpPower = 8.2 + (data.lvlJmp * 0.3) + classes[data.active].jmp;
+
+p.vx=0;if(keys["KeyA"]||keys["ArrowLeft"])p.vx=-speed;if(keys["KeyD"]||keys["ArrowRight"])p.vx=speed;
+if((keys["KeyW"]||keys["ArrowUp"])&&p.jumps<2){p.vy=-jumpPower;p.jumps++;keys["KeyW"]=false;keys["ArrowUp"]=false;}
+
+if(keys["Space"]){ kick(p); keys["Space"]=false; }
+updateAI();
+
+p.vy += 0.32; opp.vy += 0.32; ball.vy += 0.30;
+p.x += p.vx; p.y += p.vy; opp.x += opp.vx; opp.y += opp.vy; ball.x += ball.vx; ball.y += ball.vy;
+
+let floorY = 420;
+
+/* ORTA SAHA SINIRLANDIRMASI */
+let halfW = W / 2;
+if (matchHome) {
+  p.x = Math.max(p.r, Math.min(halfW - p.r, p.x));
+  opp.x = Math.max(halfW + opp.r, Math.min(W - opp.r, opp.x));
+} else {
+  p.x = Math.max(halfW + p.r, Math.min(W - p.r, p.x));
+  opp.x = Math.max(opp.r, Math.min(halfW - opp.r, opp.x));
+}
+
+[p,opp].forEach(x=>{
+  if(x.y+x.r>=floorY){x.y=floorY-x.r;x.vy=0;x.jumps=0}
+});
+
+// Zemin ve Tavan fiziği
+if(ball.y+ball.r>=floorY){ball.y=floorY-ball.r;ball.vy=-ball.vy*.6}
+
+// DENGELENDİ: Tavan bariyeri - Top ekranın yukarısından kaleye gidemez
+if(ball.y-ball.r<=10){ball.y=10+ball.r;ball.vy=Math.abs(ball.vy)*0.6;}
+
+let goalH = 240; // DENGELENDİ: Kale yüksekliği dengelendi
+let goalW = 75;
+
+let dLeft = Math.hypot(ball.x - goalW, ball.y - goalH);
+if(dLeft < ball.r + 6){
+  let angle = Math.atan2(ball.y - goalH, ball.x - goalW);
+  ball.vx = Math.cos(angle) * 5; ball.vy = Math.sin(angle) * 5;
+}
+
+let dRight = Math.hypot(ball.x - (W - goalW), ball.y - goalH);
+if(dRight < ball.r + 6){
+  let angle = Math.atan2(ball.y - goalH, ball.x - (W - goalW));
+  ball.vx = Math.cos(angle) * 5; ball.vy = Math.sin(angle) * 5;
+}
+
+if(ball.x < goalW){
+  if(ball.y > goalH){ goal(2); } 
+  else { ball.x = goalW; ball.vx *= -0.6; }
+}
+if(ball.x > W - goalW){
+  if(ball.y > goalH){ goal(1); } 
+  else { ball.x = W - goalW; ball.vx *= -0.6; }
+}
+
+collide(p);collide(opp);ball.vx*=.985;
+}
+
+function collide(x){
+  let dx=ball.x-x.x, dy=ball.y-x.y, d=Math.hypot(dx,dy);
+  if(d < x.r + ball.r){
+    let a=Math.atan2(dy,dx);
+    ball.x = x.x + Math.cos(a)*(x.r+ball.r);
+    ball.y = x.y + Math.sin(a)*(x.r+ball.r);
+    ball.vx = Math.cos(a)*5.5 + x.vx*.2;
+    ball.vy = Math.sin(a)*5.5 + x.vy*.2;
+  }
+}
+
+function goal(who){
+if(who===1){document.getElementById("s1").innerText=+document.getElementById("s1").innerText+1;document.getElementById("spiker").innerText="⚽ GOOOOL! "+data.team}
+else{document.getElementById("s2").innerText=+document.getElementById("s2").innerText+1;document.getElementById("spiker").innerText="Rakip gol attı!"}
+ball={x:400,y:150,r:12,vx:0,vy:0}
+}
+
+function finishMatch(){if(gameOver)return;gameOver=true;clearInterval(gameTimer);let a=+document.getElementById("s1").innerText,b=+document.getElementById("s2").innerText;
+let me=data.table[data.team],op=data.table[matchOpp];me.o++;op.o++;me.gf+=a;me.ga+=b;op.gf+=b;op.ga+=a;me.av=me.gf-me.ga;op.av=op.gf-op.ga;
+data.played++;data.gf+=a;data.ga+=b;data.goals+=a;if(b===0)data.clean++;data.scorers[data.team]=(data.scorers[data.team]||0)+a;
+if(a>b){data.wins++;me.g++;me.p+=3;op.m++;data.gold+=20}else if(a===b){data.draws++;me.b++;op.b++;me.p++;op.p++;data.gold+=10}else{data.losses++;me.m++;op.g++;op.p+=3}
+data.week++;let totalWeeks=(leagues[data.league].length-1)*2;if(data.week>totalWeeks)endSeason();else{save();setTimeout(()=>{alert(`Maç bitti: ${a}-${b}`);quitMatch()},100)}
+}
+
+function endSeason(){
+let sorted=Object.entries(data.table).sort((a,b)=>b[1].p-a[1].p||b[1].av-a[1].av||b[1].gf-a[1].gf),champ=sorted[0][0],mine=sorted.findIndex(x=>x[0]===data.team)+1;
+if(champ===data.team){data.trophies++;data.gold+=500;alert("🏆 TEBRİKLER! LİG ŞAMPİYONU OLDUN!\n💰 500 altın şampiyonluk ödülü kazandın!")}else alert(`Sezon bitti!\nŞampiyon: ${champ}\nSenin derecen: ${mine}.`);
+save();quitMatch()
+}
+
+function quitMatch(){clearInterval(gameTimer);document.getElementById("game").classList.add("hidden");document.getElementById("menu").classList.remove("hidden");render()}
+
+function drawGame(){
+ctx.clearRect(0,0,cv.width,cv.height);
+
+let scale = Math.min(cv.width / W, cv.height / H);
+let offsetX = (cv.width - W * scale) / 2;
+let offsetY = (cv.height - H * scale) / 2;
+
+ctx.save();
+ctx.translate(offsetX, offsetY);
+ctx.scale(scale, scale);
+
+let bgGradient = ctx.createLinearGradient(0,0,0,H);
+bgGradient.addColorStop(0,"#050e1a");
+bgGradient.addColorStop(0.6,"#102a45");
+bgGradient.addColorStop(1,"#1b4332");
+ctx.fillStyle = bgGradient;
+ctx.fillRect(0,0,W,H);
+
+ctx.fillStyle = "#0c1926";
+ctx.fillRect(0, 180, W, 120);
+
+for(let i=0; i<W; i+=16){
+  for(let j=190; j<290; j+=12){
+    ctx.fillStyle = (i+j)%3===0 ? "rgba(255,255,255,0.15)" : "rgba(0,255,204,0.1)";
+    ctx.fillRect(i, j, 8, 5);
+  }
+}
+
+ctx.fillStyle = "rgba(255, 255, 200, 0.08)";
+ctx.beginPath(); ctx.moveTo(80, 0); ctx.lineTo(0, 260); ctx.lineTo(240, 260); ctx.fill();
+ctx.beginPath(); ctx.moveTo(W-80, 0); ctx.lineTo(W-240, 260); ctx.lineTo(W, 260); ctx.fill();
+
+let floorY = 420;
+ctx.fillStyle="#276735";ctx.fillRect(0,floorY,W,H-floorY);
+ctx.fillStyle="#1e4d27";ctx.fillRect(0,floorY,W,10);
+
+/* ORTA SAHA ÇİZGİSİ */
+ctx.strokeStyle="rgba(0,255,204,0.6)";ctx.lineWidth=3;
+ctx.beginPath(); ctx.moveTo(W/2, floorY); ctx.lineTo(W/2, 0); ctx.stroke();
+ctx.beginPath(); ctx.arc(W/2, floorY, 60, Math.PI, Math.PI*2); ctx.stroke();
+
+let goalH = 240, goalW = 75;
+ctx.fillStyle = "rgba(255,255,255,0.12)";
+ctx.fillRect(0, goalH, goalW, floorY - goalH);
+ctx.fillRect(W - goalW, goalH, goalW, floorY - goalH);
+
+ctx.strokeStyle="#ffffff";ctx.lineWidth=5;
+ctx.beginPath(); ctx.moveTo(0, goalH); ctx.lineTo(goalW, goalH); ctx.lineTo(goalW, floorY); ctx.stroke();
+ctx.beginPath(); ctx.moveTo(W, goalH); ctx.lineTo(W - goalW, goalH); ctx.lineTo(W - goalW, floorY); ctx.stroke();
+
+ctx.fillStyle="#eeeeee";
+ctx.beginPath(); ctx.arc(goalW, goalH, 5, 0, Math.PI*2); ctx.fill();
+ctx.beginPath(); ctx.arc(W - goalW, goalH, 5, 0, Math.PI*2); ctx.fill();
+
+drawCharacter(p);
+drawCharacter(opp);
+
+ctx.beginPath();ctx.arc(ball.x,ball.y,ball.r,0,Math.PI*2);
+ctx.fillStyle="#ffffff";ctx.fill();ctx.strokeStyle="#111111";ctx.lineWidth=2;ctx.stroke();
+ctx.beginPath();ctx.arc(ball.x-3,ball.y-3,3,0,Math.PI*2);ctx.fillStyle="#000";ctx.fill();
+
+ctx.restore();
+}
+
+function drawCharacter(c){
+  let x = c.x, y = c.y, r = c.r;
+  let dir = c.faceDir;
+
+  ctx.fillStyle = "#222";
+  ctx.beginPath(); ctx.arc(x - 10, y + r - 2, 6, 0, Math.PI*2); ctx.fill();
+  ctx.beginPath(); ctx.arc(x + 10, y + r - 2, 6, 0, Math.PI*2); ctx.fill();
+
+  ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI*2);
+  ctx.fillStyle = "#ffdbac"; ctx.fill();
+  ctx.strokeStyle = "#111"; ctx.lineWidth = 2.5; ctx.stroke();
+
+  ctx.save();
+  ctx.beginPath(); ctx.arc(x, y, r-2, 0, Math.PI*2); ctx.clip();
+  ctx.fillStyle = c.team[0]; ctx.fillRect(x - r, y + (r*0.1), r*2, r*0.9);
+  ctx.fillStyle = c.team[1]; ctx.fillRect(x - (r*0.25), y + (r*0.1), r*0.5, r*0.9);
+  ctx.restore();
+
+  let eyeX = x + (dir * r * 0.35);
+  let eyeY = y - r * 0.25;
+  ctx.beginPath(); ctx.arc(eyeX, eyeY, 5, 0, Math.PI*2); ctx.fillStyle = "#fff"; ctx.fill();
+  ctx.strokeStyle = "#000"; ctx.lineWidth = 1; ctx.stroke();
+  ctx.beginPath(); ctx.arc(eyeX + (dir*2), eyeY, 2, 0, Math.PI*2); ctx.fillStyle = "#000"; ctx.fill();
+
+  ctx.beginPath();
+  ctx.arc(x, y, r, Math.PI * 1.15, Math.PI * 1.85);
+  ctx.fillStyle = c.team[0]; ctx.fill();
+}
+
+render();
+</script>
+</body>
+</html>

@@ -1,0 +1,1036 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Kökler ve Işık - Yeryüzü & 99 Dengeleme Bölümü</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts -->
+    <link href="https://fonts.googleapis.com/css2?family=Lora:ital,wght@0,400;0,600;1,400&family=Playfair+Display:wght@600;700;800&display=swap" rel="stylesheet">
+    <style>
+        * {
+            box-sizing: border-box;
+            user-select: none;
+            -webkit-user-select: none;
+        }
+        html, body {
+            margin: 0;
+            padding: 0;
+            width: 100vw;
+            height: 100vh;
+            overflow: hidden;
+            font-family: 'Lora', serif;
+            background-color: #120d0a;
+            color: #ece3d5;
+        }
+        h1, h2, h3, .font-heading {
+            font-family: 'Playfair Display', serif;
+        }
+        canvas {
+            display: block;
+            width: 100vw;
+            height: 100vh;
+            touch-action: none;
+            background-color: #140e0a;
+        }
+        /* Custom Scrollbar for 99 level grid */
+        .custom-scroll::-webkit-scrollbar {
+            width: 8px;
+        }
+        .custom-scroll::-webkit-scrollbar-track {
+            background: rgba(30, 22, 16, 0.8);
+            border-radius: 4px;
+        }
+        .custom-scroll::-webkit-scrollbar-thumb {
+            background: #6e523b;
+            border-radius: 4px;
+        }
+        .custom-scroll::-webkit-scrollbar-thumb:hover {
+            background: #997455;
+        }
+    </style>
+<script>window.WG_ESC="addEventListener('keydown',function(e){if(e.code==='Escape'||e.key==='Escape'){try{parent.postMessage('wg-exit','*')}catch(_){}}},true);";addEventListener('keydown',function(e){if(e.code==='Escape'||e.key==='Escape'){try{parent.postMessage('wg-exit','*')}catch(_){}}},true);</script></head>
+<body class="relative w-screen h-screen overflow-hidden bg-[#140e0a] text-[#ece3d5]">
+
+    <!-- Fullscreen Canvas (Above-Ground & Subterranean Soil World) -->
+    <canvas id="gameCanvas" class="absolute inset-0 z-0"></canvas>
+
+    <!-- Floating Top HUD Header -->
+    <header id="gameHud" class="absolute top-3 left-3 right-3 z-10 flex flex-wrap items-center justify-between pointer-events-none gap-2">
+        <!-- Game Title Banner -->
+        <div class="bg-[#211812]/90 backdrop-blur-md px-3.5 py-2 rounded-2xl border border-[#423123] shadow-2xl pointer-events-auto flex flex-col">
+            <h1 class="text-lg sm:text-2xl font-bold font-heading text-[#f2e6d8] leading-tight">Kökler ve Işık</h1>
+            <span class="text-[10px] sm:text-xs italic text-[#b39a82]">Derin Ağaç & Toprak Bulmacası</span>
+        </div>
+
+        <!-- Level Stats Display -->
+        <div class="bg-[#211812]/90 backdrop-blur-md px-3.5 py-1.5 rounded-2xl border border-[#423123] shadow-2xl pointer-events-auto flex items-center gap-2.5 sm:gap-4">
+            <div class="text-center">
+                <span class="block text-[9px] font-bold uppercase tracking-wider text-[#9e8671]">Bölüm</span>
+                <span id="levelDisplay" class="text-base sm:text-lg font-bold font-heading text-[#f2e6d8]">1 / 99</span>
+            </div>
+            <div class="w-px h-7 bg-[#423123]"></div>
+            <div class="text-center">
+                <span class="block text-[9px] font-bold uppercase tracking-wider text-[#9e8671]">Su Sırası</span>
+                <span id="dropsDisplay" class="text-base sm:text-lg font-bold font-heading text-[#5c9bd5]">0/3</span>
+            </div>
+            <div class="w-px h-7 bg-[#423123]"></div>
+            <div class="text-center">
+                <span class="block text-[9px] font-bold uppercase tracking-wider text-[#9e8671]">Enerji / Nem</span>
+                <span id="energyDisplay" class="text-base sm:text-lg font-bold font-heading text-[#d97736]">100%</span>
+            </div>
+        </div>
+
+        <!-- Action Control Buttons -->
+        <div class="pointer-events-auto flex items-center gap-1.5">
+            <button id="soundToggleBtn" title="Sesi Aç/Kapat" class="px-2.5 py-1.5 bg-[#211812]/90 hover:bg-[#33261c] text-[#ece3d5] text-xs font-semibold rounded-xl border border-[#423123] shadow-lg transition cursor-pointer backdrop-blur-md">
+                🔊
+            </button>
+            <button id="restartBtn" title="Tekrar Dene" class="px-3 py-1.5 bg-[#211812]/90 hover:bg-[#33261c] text-[#ece3d5] text-xs font-semibold rounded-xl border border-[#423123] shadow-lg transition cursor-pointer backdrop-blur-md">
+                🔄 Tekrar
+            </button>
+            <button id="openMenuBtn" title="Bölüm Menüsü" class="px-3 py-1.5 bg-[#455e37] hover:bg-[#344729] text-[#f2e6d8] text-xs font-semibold rounded-xl shadow-lg transition cursor-pointer border border-[#5d7a4b]">
+                ≡ Menü
+            </button>
+        </div>
+    </header>
+
+    <!-- Legend Panel (Bottom Left) -->
+    <div id="gameLegend" class="absolute bottom-3 left-3 z-10 bg-[#211812]/90 backdrop-blur-md px-3 py-1.5 rounded-xl border border-[#423123] shadow-xl text-[11px] text-[#b8a695] hidden md:flex flex-wrap items-center gap-3 pointer-events-auto">
+        <span class="flex items-center gap-1.5"><span class="w-3 h-3 rounded-full bg-[#5c823f] border border-[#85ad60] inline-block"></span> Canlı Kök</span>
+        <span class="flex items-center gap-1.5"><span class="w-3 h-3 rounded-full bg-[#3978b5] border border-[#6ea0d4] inline-block"></span> Sıralı Su Birikintisi</span>
+        <span class="flex items-center gap-1.5"><span class="w-3 h-3 rounded-full bg-[#403c38] border border-[#69635e] inline-block"></span> Sert Kaya</span>
+        <span class="flex items-center gap-1.5"><span class="w-3 h-3 rounded-full bg-[#ad5428] inline-block"></span> Kurutan Kil</span>
+        <span class="flex items-center gap-1.5"><span class="w-3 h-3 rounded-full bg-[#758739] border border-[#95ab4b] inline-block"></span> Asitli Toprak</span>
+    </div>
+
+    <!-- Fullscreen Level Menu & Dialog Modal Overlay -->
+    <div id="overlay" class="absolute inset-0 z-20 bg-[#120d0a]/95 backdrop-blur-xl flex flex-col items-center justify-between p-3 sm:p-6 transition-opacity duration-300">
+        
+        <!-- Header Info -->
+        <div class="text-center max-w-xl mt-1 sm:mt-2">
+            <h2 id="overlayTitle" class="text-2xl sm:text-3xl font-extrabold font-heading text-[#f2e6d8] mb-1">Bölüm Seçimi</h2>
+            <p id="overlayDesc" class="text-xs sm:text-sm text-[#b39a82] max-w-md mx-auto">
+                1'den 99'a kadar dengelenmiş bölümleri keşfedin. Köklerinizi uzatarak su birikintilerini sırasıyla toplayın ve ağacı büyütün!
+            </p>
+        </div>
+
+        <!-- 1-99 Square Card Level Grid -->
+        <div class="w-full max-w-5xl my-2 flex-1 overflow-hidden flex flex-col justify-center">
+            <div id="levelSelectGrid" class="custom-scroll grid grid-cols-4 sm:grid-cols-6 md:grid-cols-8 lg:grid-cols-10 gap-2 max-h-[62vh] sm:max-h-[68vh] overflow-y-auto p-2 border border-[#423123] rounded-2xl bg-[#1c140e]/80 shadow-inner">
+                <!-- 99 square level cards injected dynamically -->
+            </div>
+        </div>
+
+        <!-- Footer Action Buttons -->
+        <div class="flex items-center justify-center gap-3 mb-1 sm:mb-2 flex-wrap">
+            <button id="actionBtn" class="px-7 py-2.5 bg-[#455e37] hover:bg-[#344729] text-[#f2e6d8] font-heading font-bold text-xs sm:text-sm rounded-xl shadow-xl transition cursor-pointer border border-[#5d7a4b]">
+                Bölüme Başla
+            </button>
+            <button id="showLevelSelectBtn" class="px-5 py-2.5 bg-[#2e2118] hover:bg-[#3e2e22] text-[#ece3d5] font-heading font-bold text-xs sm:text-sm rounded-xl border border-[#4f3c2c] shadow-md transition cursor-pointer">
+                Bölüm Menüsü (1-99)
+            </button>
+        </div>
+    </div>
+
+    <script>
+        // Organic Web Audio Synthesizer
+        class AudioSynth {
+            constructor() {
+                this.ctx = null;
+                this.muted = false;
+            }
+
+            init() {
+                if (!this.ctx) {
+                    const AudioContext = window.AudioContext || window.webkitAudioContext;
+                    this.ctx = new AudioContext();
+                }
+            }
+
+            playGrowthSound() {
+                if (this.muted) return;
+                this.init();
+                const osc = this.ctx.createOscillator();
+                const gain = this.ctx.createGain();
+                osc.type = 'sine';
+                osc.frequency.setValueAtTime(100 + Math.random() * 25, this.ctx.currentTime);
+                osc.frequency.exponentialRampToValueAtTime(180 + Math.random() * 35, this.ctx.currentTime + 0.1);
+                
+                gain.gain.setValueAtTime(0.08, this.ctx.currentTime);
+                gain.gain.exponentialRampToValueAtTime(0.001, this.ctx.currentTime + 0.1);
+
+                osc.connect(gain);
+                gain.connect(this.ctx.destination);
+                osc.start();
+                osc.stop(this.ctx.currentTime + 0.1);
+            }
+
+            playWaterSplashSound() {
+                if (this.muted) return;
+                this.init();
+                const osc = this.ctx.createOscillator();
+                const gain = this.ctx.createGain();
+                osc.type = 'triangle';
+                osc.frequency.setValueAtTime(320, this.ctx.currentTime);
+                osc.frequency.exponentialRampToValueAtTime(750, this.ctx.currentTime + 0.25);
+                
+                gain.gain.setValueAtTime(0.2, this.ctx.currentTime);
+                gain.gain.exponentialRampToValueAtTime(0.001, this.ctx.currentTime + 0.25);
+
+                osc.connect(gain);
+                gain.connect(this.ctx.destination);
+                osc.start();
+                osc.stop(this.ctx.currentTime + 0.25);
+            }
+
+            playDrainSound() {
+                if (this.muted) return;
+                this.init();
+                const osc = this.ctx.createOscillator();
+                const gain = this.ctx.createGain();
+                osc.type = 'sawtooth';
+                osc.frequency.setValueAtTime(130, this.ctx.currentTime);
+                osc.frequency.exponentialRampToValueAtTime(45, this.ctx.currentTime + 0.16);
+                
+                gain.gain.setValueAtTime(0.08, this.ctx.currentTime);
+                gain.gain.exponentialRampToValueAtTime(0.001, this.ctx.currentTime + 0.16);
+
+                osc.connect(gain);
+                gain.connect(this.ctx.destination);
+                osc.start();
+                osc.stop(this.ctx.currentTime + 0.16);
+            }
+
+            playToxicSound() {
+                if (this.muted) return;
+                this.init();
+                const osc = this.ctx.createOscillator();
+                const gain = this.ctx.createGain();
+                osc.type = 'square';
+                osc.frequency.setValueAtTime(180, this.ctx.currentTime);
+                osc.frequency.linearRampToValueAtTime(90, this.ctx.currentTime + 0.18);
+                
+                gain.gain.setValueAtTime(0.06, this.ctx.currentTime);
+                gain.gain.exponentialRampToValueAtTime(0.001, this.ctx.currentTime + 0.18);
+
+                osc.connect(gain);
+                gain.connect(this.ctx.destination);
+                osc.start();
+                osc.stop(this.ctx.currentTime + 0.18);
+            }
+
+            playWinSound() {
+                if (this.muted) return;
+                this.init();
+                const notes = [220, 277.18, 329.63, 440, 554.37, 659.25];
+                notes.forEach((freq, idx) => {
+                    const osc = this.ctx.createOscillator();
+                    const gain = this.ctx.createGain();
+                    osc.type = 'sine';
+                    osc.frequency.setValueAtTime(freq, this.ctx.currentTime + idx * 0.08);
+                    
+                    gain.gain.setValueAtTime(0.12, this.ctx.currentTime + idx * 0.08);
+                    gain.gain.exponentialRampToValueAtTime(0.001, this.ctx.currentTime + idx * 0.08 + 0.35);
+
+                    osc.connect(gain);
+                    gain.connect(this.ctx.destination);
+                    osc.start(this.ctx.currentTime + idx * 0.08);
+                    osc.stop(this.ctx.currentTime + idx * 0.08 + 0.35);
+                });
+            }
+        }
+
+        const sound = new AudioSynth();
+
+        // Canvas Setup
+        const canvas = document.getElementById('gameCanvas');
+        const ctx = canvas.getContext('2d');
+
+        // UI Handles
+        const levelDisplay = document.getElementById('levelDisplay');
+        const dropsDisplay = document.getElementById('dropsDisplay');
+        const energyDisplay = document.getElementById('energyDisplay');
+        const overlay = document.getElementById('overlay');
+        const overlayTitle = document.getElementById('overlayTitle');
+        const overlayDesc = document.getElementById('overlayDesc');
+        const actionBtn = document.getElementById('actionBtn');
+        const showLevelSelectBtn = document.getElementById('showLevelSelectBtn');
+        const levelSelectGrid = document.getElementById('levelSelectGrid');
+        const restartBtn = document.getElementById('restartBtn');
+        const openMenuBtn = document.getElementById('openMenuBtn');
+        const soundToggleBtn = document.getElementById('soundToggleBtn');
+
+        // State Tracking
+        let currentLevel = 0; // 0 to 98
+        let unlockedLevels = parseInt(localStorage.getItem('kokler_unlocked_99_v4') || '1');
+        let levelStars = JSON.parse(localStorage.getItem('kokler_stars_99_v4') || '{}');
+
+        let currentTargetIndex = 0;
+        let totalTargetCount = 0;
+        let energy = 100;
+        let startingEnergy = 100;
+        let gameState = 'LEVEL_SELECT';
+
+        let surfaceY = 0; // Surface level separating sky from soil
+        let treePosition = { x: 0, y: 0 };
+        let treeBloomFactor = 0.0; // 0.0 (bare) to 1.0 (lush blooming canopy)
+
+        let roots = [];
+        let waterPools = [];
+        let rockObstacles = [];
+        let dryClayZones = [];
+        let toxicZones = [];
+
+        let isDragging = false;
+        let dragCurrent = { x: 0, y: 0 };
+        let activeRootTip = null;
+
+        // Background Soil Canvas Cache
+        let bgCanvas = document.createElement('canvas');
+        let bgCtx = bgCanvas.getContext('2d');
+
+        function resizeCanvas() {
+            canvas.width = window.innerWidth;
+            canvas.height = window.innerHeight;
+            surfaceY = Math.max(120, canvas.height * 0.22); // Top 22% for Above-Ground Yeryüzü
+            treePosition = { x: canvas.width / 2, y: surfaceY };
+            generateBackgroundSoilTexture();
+        }
+        window.addEventListener('resize', resizeCanvas);
+
+        // Pre-render Earth & Above-Ground Sky
+        function generateBackgroundSoilTexture() {
+            bgCanvas.width = canvas.width;
+            bgCanvas.height = canvas.height;
+
+            const w = bgCanvas.width;
+            const h = bgCanvas.height;
+
+            // 1. ABOVE-GROUND SKY
+            const skyGrad = bgCtx.createLinearGradient(0, 0, 0, surfaceY);
+            skyGrad.addColorStop(0, '#594433');   // Warm parchment atmosphere
+            skyGrad.addColorStop(0.6, '#8c6b4f'); // Horizon dusk
+            skyGrad.addColorStop(1, '#b5926c');   // Golden horizon glow
+            bgCtx.fillStyle = skyGrad;
+            bgCtx.fillRect(0, 0, w, surfaceY);
+
+            // Sun / Light Glow
+            const sunGrad = bgCtx.createRadialGradient(w * 0.75, surfaceY * 0.35, 10, w * 0.75, surfaceY * 0.35, 120);
+            sunGrad.addColorStop(0, 'rgba(247, 226, 178, 0.75)');
+            sunGrad.addColorStop(1, 'rgba(247, 226, 178, 0)');
+            bgCtx.fillStyle = sunGrad;
+            bgCtx.beginPath();
+            bgCtx.arc(w * 0.75, surfaceY * 0.35, 120, 0, Math.PI * 2);
+            bgCtx.fill();
+
+            // Clouds
+            bgCtx.fillStyle = 'rgba(235, 215, 190, 0.18)';
+            bgCtx.beginPath();
+            bgCtx.arc(w * 0.2, surfaceY * 0.3, 35, 0, Math.PI * 2);
+            bgCtx.arc(w * 0.24, surfaceY * 0.25, 45, 0, Math.PI * 2);
+            bgCtx.arc(w * 0.28, surfaceY * 0.3, 30, 0, Math.PI * 2);
+            bgCtx.fill();
+
+            // 2. SURFACE BOUNDARY LINE & GRASS
+            const grassGrad = bgCtx.createLinearGradient(0, surfaceY - 12, 0, surfaceY + 8);
+            grassGrad.addColorStop(0, '#526938');
+            grassGrad.addColorStop(0.5, '#3b4d27');
+            grassGrad.addColorStop(1, '#2b2017');
+            bgCtx.fillStyle = grassGrad;
+            bgCtx.fillRect(0, surfaceY - 10, w, 20);
+
+            // Grass Blades
+            bgCtx.strokeStyle = '#6e8c4a';
+            bgCtx.lineWidth = 1.8;
+            for (let gx = 0; gx < w; gx += 6) {
+                let bladeH = 6 + Math.sin(gx * 0.1) * 5;
+                bgCtx.beginPath();
+                bgCtx.moveTo(gx, surfaceY);
+                bgCtx.lineTo(gx + Math.sin(gx) * 4, surfaceY - bladeH);
+                bgCtx.stroke();
+            }
+
+            // 3. UNDERGROUND EARTH STRATA
+            const soilGrad = bgCtx.createLinearGradient(0, surfaceY, 0, h);
+            soilGrad.addColorStop(0, '#2b1f17');     // Topsoil
+            soilGrad.addColorStop(0.2, '#211711');    // Humus
+            soilGrad.addColorStop(0.55, '#17100b');   // Clay & Gravel
+            soilGrad.addColorStop(1.0, '#0a0705');    // Bedrock
+            bgCtx.fillStyle = soilGrad;
+            bgCtx.fillRect(0, surfaceY, w, h - surfaceY);
+
+            // Strata Lines
+            bgCtx.strokeStyle = 'rgba(64, 45, 32, 0.35)';
+            bgCtx.lineWidth = 2.5;
+            for (let y = surfaceY + 30; y < h; y += 30) {
+                bgCtx.beginPath();
+                bgCtx.moveTo(0, y);
+                for (let x = 0; x < w; x += 35) {
+                    bgCtx.lineTo(x, y + Math.sin(x * 0.03 + y) * 7);
+                }
+                bgCtx.stroke();
+            }
+
+            // Dirt Particles
+            let noiseSeed = 12345;
+            const randNoise = () => {
+                let x = Math.sin(noiseSeed++) * 10000;
+                return x - Math.floor(x);
+            };
+
+            const particleCount = Math.floor((w * (h - surfaceY)) / 1500);
+            for (let i = 0; i < particleCount; i++) {
+                let px = randNoise() * w;
+                let py = surfaceY + randNoise() * (h - surfaceY);
+                let pr = 0.8 + randNoise() * 2.2;
+                let shade = Math.floor(randNoise() * 50);
+
+                bgCtx.fillStyle = `rgba(${55 + shade}, ${38 + shade}, ${26 + shade}, ${0.35 + randNoise() * 0.4})`;
+                bgCtx.beginPath();
+                bgCtx.arc(px, py, pr, 0, Math.PI * 2);
+                bgCtx.fill();
+            }
+        }
+
+        function pseudoRandom(seedVal) {
+            let x = Math.sin(seedVal++) * 10000;
+            return x - Math.floor(x);
+        }
+
+        // Procedural Level Generator (Slightly Relaxed & Balanced for Fun Play)
+        function generateLevelConfig(levelIndex) {
+            const levelNum = levelIndex + 1;
+            let randSeed = levelNum * 1337 + 4321;
+            const rand = () => pseudoRandom(randSeed++);
+
+            const width = canvas.width || window.innerWidth;
+            const height = canvas.height || window.innerHeight;
+
+            const diffRatio = levelIndex / 98; // 0.0 to 1.0
+
+            // BALANCED ENERGY BUDGET: +25% extra buffer so players can make small adjustments
+            const baseEnergy = Math.max(38, Math.floor(100 - diffRatio * 52));
+
+            // Water Target Count
+            const dropCount = Math.min(5, 3 + Math.floor(diffRatio * 2.5));
+
+            const undergroundYMin = surfaceY + 90;
+            const undergroundYMax = height - 60;
+            const minX = 70;
+            const maxX = width - 70;
+
+            // Sequenced Water Pools
+            const generatedPools = [];
+            for (let i = 0; i < dropCount; i++) {
+                let wx = minX + rand() * (maxX - minX);
+                let wy = undergroundYMin + (i + 0.5) * ((undergroundYMax - undergroundYMin) / dropCount) + (rand() - 0.5) * 30;
+                
+                // Gentler Moving Currents
+                let isMoving = levelNum >= 3 && rand() < (0.25 + diffRatio * 0.5);
+                let moveX = isMoving && rand() > 0.4 ? 30 + rand() * (50 + diffRatio * 50) : 0;
+                let moveY = isMoving && moveX === 0 ? 25 + rand() * (40 + diffRatio * 40) : 0;
+                let speed = 0.012 + rand() * (0.018 + diffRatio * 0.02); // Slower speed for easier timing
+
+                let points = [];
+                let pointCount = 7 + Math.floor(rand() * 4);
+                let baseRadius = 16 + rand() * 6; // Slightly larger target touch size
+                for (let pt = 0; pt < pointCount; pt++) {
+                    let angle = (pt / pointCount) * Math.PI * 2;
+                    let varR = baseRadius * (0.8 + rand() * 0.4);
+                    points.push({ angle, varR });
+                }
+
+                generatedPools.push({
+                    order: i + 1, // Collected in strict sequence
+                    x: wx,
+                    y: wy,
+                    radius: baseRadius,
+                    points: points,
+                    moveX: moveX,
+                    moveY: moveY,
+                    speed: speed
+                });
+            }
+
+            // Balanced Rock Barriers
+            const rockCount = Math.floor(3 + diffRatio * 18);
+            const generatedRocks = [];
+            for (let i = 0; i < rockCount; i++) {
+                let rx = 60 + rand() * (width - 120);
+                let ry = surfaceY + 70 + rand() * (height - surfaceY - 110);
+                let radius = 18 + rand() * (20 + diffRatio * 22);
+
+                // Ensure initial tree root path is clear
+                if (Math.hypot(rx - treePosition.x, ry - (surfaceY + 15)) > radius + 45) {
+                    generatedRocks.push({ x: rx, y: ry, radius: radius });
+                }
+            }
+
+            // Absorptive Dry Clay Zones
+            const dryCount = levelNum < 2 ? 0 : Math.floor(1 + diffRatio * 5);
+            const generatedDryZones = [];
+            for (let i = 0; i < dryCount; i++) {
+                let dx = 70 + rand() * (width - 140);
+                let dy = surfaceY + 80 + rand() * (height - surfaceY - 120);
+                let radius = 24 + rand() * (28 + diffRatio * 20);
+                generatedDryZones.push({ x: dx, y: dy, radius: radius });
+            }
+
+            // Toxic Acidic Soil Zones
+            const toxicCount = levelNum < 4 ? 0 : Math.floor(1 + diffRatio * 5);
+            const generatedToxicZones = [];
+            for (let i = 0; i < toxicCount; i++) {
+                let tx = 80 + rand() * (width - 160);
+                let ty = surfaceY + 90 + rand() * (height - surfaceY - 130);
+                let radius = 22 + rand() * 26;
+                generatedToxicZones.push({ x: tx, y: ty, radius: radius });
+            }
+
+            return {
+                levelNum: levelNum,
+                energy: baseEnergy,
+                waterPools: generatedPools,
+                rockObstacles: generatedRocks,
+                dryClayZones: generatedDryZones,
+                toxicZones: generatedToxicZones
+            };
+        }
+
+        function initLevel(lvlIndex) {
+            if (lvlIndex < 0) lvlIndex = 0;
+            if (lvlIndex >= 99) lvlIndex = 98;
+
+            currentLevel = lvlIndex;
+            let config = generateLevelConfig(currentLevel);
+
+            totalTargetCount = config.waterPools.length;
+            currentTargetIndex = 0;
+            startingEnergy = config.energy;
+            energy = config.energy;
+            treeBloomFactor = 0.0;
+
+            waterPools = config.waterPools.map(w => ({
+                ...w,
+                baseX: w.x,
+                baseY: w.y,
+                collected: false
+            }));
+
+            rockObstacles = config.rockObstacles.map(r => ({ ...r }));
+            dryClayZones = config.dryClayZones.map(d => ({ ...d }));
+            toxicZones = config.toxicZones.map(t => ({ ...t }));
+
+            // Root starting node at tree base
+            roots = [{
+                x: treePosition.x,
+                y: surfaceY + 12,
+                parent: null,
+                children: [],
+                radius: 8.5,
+                active: true,
+                length: 0
+            }];
+
+            updateUI();
+            gameState = 'PLAYING';
+            overlay.classList.add('opacity-0', 'pointer-events-none');
+        }
+
+        function updateUI() {
+            levelDisplay.textContent = `${currentLevel + 1} / 99`;
+            dropsDisplay.textContent = `${currentTargetIndex}/${totalTargetCount}`;
+            energyDisplay.textContent = `${Math.max(0, Math.round(energy))}%`;
+        }
+
+        function calculateStars() {
+            let ratio = energy / startingEnergy;
+            if (ratio >= 0.30) return 3;
+            if (ratio >= 0.10) return 2;
+            return 1;
+        }
+
+        // Render Square Card Level Selection Grid (1 to 99)
+        function renderLevelSelect(title = "Bölüm Seçimi", desc = "1'den 99'a kadar bölümleri tamamlayın. Su birikintilerini doğru sırayla toplayarak ağacı yaşatın!") {
+            gameState = 'LEVEL_SELECT';
+            overlayTitle.textContent = title;
+            overlayDesc.textContent = desc;
+            actionBtn.style.display = 'none';
+            levelSelectGrid.innerHTML = '';
+
+            for (let i = 0; i < 99; i++) {
+                const isUnlocked = i < unlockedLevels;
+                const stars = levelStars[i] || 0;
+
+                const card = document.createElement('button');
+                card.className = `aspect-square p-1 sm:p-2 rounded-xl font-heading font-bold text-xs sm:text-sm border transition flex flex-col items-center justify-between shadow-md ${
+                    isUnlocked 
+                        ? 'bg-[#2b1f17] border-[#5e4531] text-[#f2e6d8] hover:bg-[#455e37] hover:border-[#81a867] cursor-pointer hover:scale-105 transform duration-150' 
+                        : 'bg-[#1a130d]/80 border-[#33251a] text-[#695444] cursor-not-allowed opacity-60'
+                }`;
+
+                let starStr = isUnlocked 
+                    ? (stars > 0 ? '★'.repeat(stars) + '☆'.repeat(3 - stars) : '☆☆☆') 
+                    : '🔒';
+
+                card.innerHTML = `
+                    <span class="text-[8px] sm:text-[9px] uppercase tracking-wider text-[#9e8671]">BÖLÜM</span>
+                    <span class="text-sm sm:text-lg font-black font-heading leading-none my-0.5">${i + 1}</span>
+                    <span class="text-[9px] sm:text-xs ${isUnlocked ? 'text-[#d97736]' : 'text-[#695444]'}">${starStr}</span>
+                `;
+
+                if (isUnlocked) {
+                    card.addEventListener('click', () => {
+                        initLevel(i);
+                    });
+                }
+                levelSelectGrid.appendChild(card);
+            }
+
+            overlay.classList.remove('opacity-0', 'pointer-events-none');
+        }
+
+        function showStatusOverlay(title, desc, btnText) {
+            overlayTitle.textContent = title;
+            overlayDesc.textContent = desc;
+            actionBtn.textContent = btnText;
+            actionBtn.style.display = 'inline-block';
+            levelSelectGrid.innerHTML = '';
+            overlay.classList.remove('opacity-0', 'pointer-events-none');
+        }
+
+        // Pointer Logic for Dragging Root Tips
+        function getCanvasPos(e) {
+            const rect = canvas.getBoundingClientRect();
+            return {
+                x: e.clientX - rect.left,
+                y: e.clientY - rect.top
+            };
+        }
+
+        canvas.addEventListener('pointerdown', (e) => {
+            if (gameState !== 'PLAYING') return;
+            const pos = getCanvasPos(e);
+
+            if (pos.y < surfaceY) return;
+
+            let activeTips = roots.filter(r => r.active);
+            if (activeTips.length === 0) return;
+
+            let closest = activeTips[0];
+            let minDist = Math.hypot(closest.x - pos.x, closest.y - pos.y);
+            for (let t of activeTips) {
+                let dist = Math.hypot(t.x - pos.x, t.y - pos.y);
+                if (dist < minDist) {
+                    minDist = dist;
+                    closest = t;
+                }
+            }
+
+            if (minDist < 120) {
+                isDragging = true;
+                activeRootTip = closest;
+                dragCurrent = pos;
+            }
+        });
+
+        canvas.addEventListener('pointermove', (e) => {
+            if (!isDragging || gameState !== 'PLAYING') return;
+            dragCurrent = getCanvasPos(e);
+        });
+
+        window.addEventListener('pointerup', () => {
+            if (!isDragging || gameState !== 'PLAYING' || !activeRootTip) {
+                isDragging = false;
+                activeRootTip = null;
+                return;
+            }
+
+            let dx = dragCurrent.x - activeRootTip.x;
+            let dy = dragCurrent.y - activeRootTip.y;
+            let dist = Math.hypot(dx, dy);
+
+            if (dragCurrent.y < surfaceY + 10) {
+                isDragging = false;
+                activeRootTip = null;
+                return;
+            }
+
+            if (dist > 12 && dist < 140 && energy > 0.5) {
+                let angle = Math.atan2(dy, dx);
+                let stepLen = Math.min(dist, 50);
+                let newX = activeRootTip.x + Math.cos(angle) * stepLen;
+                let newY = activeRootTip.y + Math.sin(angle) * stepLen;
+
+                if (newX > 15 && newX < canvas.width - 15 && newY > surfaceY + 12 && newY < canvas.height - 15) {
+                    
+                    // Collision check with bedrock
+                    let hitRock = rockObstacles.some(rock => Math.hypot(rock.x - newX, rock.y - newY) < rock.radius + 4);
+
+                    if (!hitRock) {
+                        activeRootTip.active = false;
+
+                        let taperedRadius = Math.max(1.8, activeRootTip.radius * 0.88);
+
+                        let newRootNode = {
+                            x: newX,
+                            y: newY,
+                            parent: activeRootTip,
+                            children: [],
+                            radius: taperedRadius,
+                            active: true,
+                            length: activeRootTip.length + 1
+                        };
+
+                        activeRootTip.children.push(newRootNode);
+                        roots.push(newRootNode);
+
+                        sound.playGrowthSound();
+
+                        // BALANCED ENERGY COST: 4 per standard growth step
+                        let cost = 4;
+
+                        // Softened Dry Clay Penalty (+8)
+                        dryClayZones.forEach(d => {
+                            if (Math.hypot(d.x - newX, d.y - newY) < d.radius + 6) {
+                                cost += 8;
+                                sound.playDrainSound();
+                            }
+                        });
+
+                        // Softened Toxic Acid Penalty (+12)
+                        toxicZones.forEach(t => {
+                            if (Math.hypot(t.x - newX, t.y - newY) < t.radius + 6) {
+                                cost += 12;
+                                sound.playToxicSound();
+                            }
+                        });
+
+                        energy -= cost;
+
+                        // Sequenced Water Collection
+                        let targetPool = waterPools.find(w => w.order === currentTargetIndex + 1);
+
+                        if (targetPool && !targetPool.collected) {
+                            if (Math.hypot(targetPool.x - newX, targetPool.y - newY) < targetPool.radius + 16) {
+                                targetPool.collected = true;
+                                currentTargetIndex++;
+                                energy = Math.min(startingEnergy, energy + 35); // Generous moisture gain
+                                treeBloomFactor = currentTargetIndex / totalTargetCount;
+                                sound.playWaterSplashSound();
+
+                                // Allow extra branching tip at pool
+                                roots.push({
+                                    x: newX,
+                                    y: newY,
+                                    parent: newRootNode,
+                                    children: [],
+                                    radius: 4.5,
+                                    active: true,
+                                    length: newRootNode.length + 1
+                                });
+                            }
+                        }
+
+                        updateUI();
+
+                        // Win Condition
+                        if (currentTargetIndex >= totalTargetCount) {
+                            gameState = 'LEVEL_WON';
+                            let earnedStars = calculateStars();
+                            
+                            if (!levelStars[currentLevel] || earnedStars > levelStars[currentLevel]) {
+                                levelStars[currentLevel] = earnedStars;
+                                localStorage.setItem('kokler_stars_99_v4', JSON.stringify(levelStars));
+                            }
+
+                            if (currentLevel + 1 >= unlockedLevels && unlockedLevels < 99) {
+                                unlockedLevels = currentLevel + 2;
+                                localStorage.setItem('kokler_unlocked_99_v4', unlockedLevels.toString());
+                            }
+
+                            sound.playWinSound();
+                            setTimeout(() => {
+                                showStatusOverlay(
+                                    `Bölüm ${currentLevel + 1} Tamamlandı!`,
+                                    `Ağaç yeşerdi ve tüm su kaynakları sırasıyla toplandı! Derece: ${'★'.repeat(earnedStars)}${'☆'.repeat(3 - earnedStars)}`,
+                                    currentLevel + 1 < 99 ? "Sonraki Bölüm" : "Bölüm Menüsü (1-99)"
+                                );
+                            }, 300);
+                        }
+
+                        // Game Over Condition
+                        if (energy <= 0 && currentTargetIndex < totalTargetCount) {
+                            gameState = 'GAME_OVER';
+                            sound.playDrainSound();
+                            showStatusOverlay("Ağaç Kurudu!", "Enerji bitti. Farklı bir rota deneyerek su kaynaklarını sırayla toplamayı deneyin.", "Tekrar Dene");
+                        }
+                    }
+                }
+            }
+
+            isDragging = false;
+            activeRootTip = null;
+        });
+
+        // UI Event Listeners
+        actionBtn.addEventListener('click', () => {
+            if (gameState === 'GAME_OVER') {
+                initLevel(currentLevel);
+            } else if (gameState === 'LEVEL_WON') {
+                if (currentLevel + 1 < 99) {
+                    initLevel(currentLevel + 1);
+                } else {
+                    renderLevelSelect();
+                }
+            }
+        });
+
+        showLevelSelectBtn.addEventListener('click', () => {
+            renderLevelSelect();
+        });
+
+        openMenuBtn.addEventListener('click', () => {
+            renderLevelSelect();
+        });
+
+        restartBtn.addEventListener('click', () => {
+            initLevel(currentLevel);
+        });
+
+        soundToggleBtn.addEventListener('click', () => {
+            sound.muted = !sound.muted;
+            soundToggleBtn.textContent = sound.muted ? "🔇" : "🔊";
+        });
+
+        // Above-Ground Tree Render Function
+        function drawTree(x, y, bloomFactor, time) {
+            ctx.save();
+            ctx.translate(x, y);
+
+            // Trunk
+            ctx.fillStyle = '#2e2016';
+            ctx.beginPath();
+            ctx.moveTo(-10, 0);
+            ctx.lineTo(-6, -45);
+            ctx.lineTo(6, -45);
+            ctx.lineTo(10, 0);
+            ctx.fill();
+
+            // Branches
+            ctx.strokeStyle = '#2e2016';
+            ctx.lineWidth = 4;
+            ctx.beginPath();
+            ctx.moveTo(0, -40);
+            ctx.lineTo(-22, -70);
+            ctx.moveTo(0, -40);
+            ctx.lineTo(22, -72);
+            ctx.moveTo(0, -45);
+            ctx.lineTo(0, -85);
+            ctx.stroke();
+
+            // Foliage Canopy
+            let sway = Math.sin(time * 2) * 3;
+            let foliageRadius = 18 + bloomFactor * 24;
+
+            ctx.fillStyle = `rgba(${55 + bloomFactor * 40}, ${90 + bloomFactor * 70}, ${35 + bloomFactor * 30}, 0.9)`;
+            ctx.beginPath();
+            ctx.arc(-22 + sway, -75, foliageRadius, 0, Math.PI * 2);
+            ctx.arc(22 + sway, -77, foliageRadius, 0, Math.PI * 2);
+            ctx.arc(0 + sway, -90, foliageRadius * 1.15, 0, Math.PI * 2);
+            ctx.fill();
+
+            // Blossom Highlights
+            if (bloomFactor > 0.3) {
+                ctx.fillStyle = '#e69a4e';
+                for (let i = 0; i < 5; i++) {
+                    let fx = Math.sin(i * 1.5) * 22 + sway;
+                    let fy = -75 + Math.cos(i * 1.5) * 18;
+                    ctx.beginPath();
+                    ctx.arc(fx, fy, 3.5, 0, Math.PI * 2);
+                    ctx.fill();
+                }
+            }
+
+            ctx.restore();
+        }
+
+        // Main Render Loop
+        function draw() {
+            // Background
+            ctx.drawImage(bgCanvas, 0, 0);
+
+            let time = Date.now() * 0.001;
+
+            // Render Tree
+            drawTree(treePosition.x, treePosition.y, treeBloomFactor, time);
+
+            // Dry Clay
+            dryClayZones.forEach(d => {
+                ctx.fillStyle = 'rgba(173, 84, 40, 0.28)';
+                ctx.beginPath();
+                ctx.arc(d.x, d.y, d.radius, 0, Math.PI * 2);
+                ctx.fill();
+
+                ctx.strokeStyle = 'rgba(173, 84, 40, 0.65)';
+                ctx.lineWidth = 1.8;
+                ctx.setLineDash([4, 4]);
+                ctx.stroke();
+                ctx.setLineDash([]);
+            });
+
+            // Toxic Acidic Soil
+            toxicZones.forEach(t => {
+                ctx.fillStyle = 'rgba(117, 135, 57, 0.28)';
+                ctx.beginPath();
+                ctx.arc(t.x, t.y, t.radius, 0, Math.PI * 2);
+                ctx.fill();
+
+                ctx.strokeStyle = 'rgba(149, 171, 75, 0.6)';
+                ctx.lineWidth = 1.8;
+                ctx.stroke();
+            });
+
+            // Rocks
+            rockObstacles.forEach(rock => {
+                const grad = ctx.createRadialGradient(
+                    rock.x - rock.radius * 0.3, rock.y - rock.radius * 0.3, rock.radius * 0.1,
+                    rock.x, rock.y, rock.radius
+                );
+                grad.addColorStop(0, '#5e5853');
+                grad.addColorStop(0.7, '#38332f');
+                grad.addColorStop(1, '#211d1a');
+
+                ctx.fillStyle = grad;
+                ctx.beginPath();
+                ctx.arc(rock.x, rock.y, rock.radius, 0, Math.PI * 2);
+                ctx.fill();
+
+                ctx.strokeStyle = '#171412';
+                ctx.lineWidth = 2;
+                ctx.stroke();
+            });
+
+            // Sequenced Water Pools
+            waterPools.forEach(w => {
+                if (!w.collected) {
+                    if (w.moveX) w.x = w.baseX + Math.sin(time * (w.speed || 0.015) * 50) * w.moveX;
+                    if (w.moveY) w.y = w.baseY + Math.cos(time * (w.speed || 0.015) * 50) * w.moveY;
+
+                    ctx.save();
+                    ctx.translate(w.x, w.y);
+
+                    ctx.beginPath();
+                    for (let ptIdx = 0; ptIdx < w.points.length; ptIdx++) {
+                        let pt = w.points[ptIdx];
+                        let ripple = Math.sin(time * 3 + ptIdx) * 1.6;
+                        let r = pt.varR + ripple;
+                        let px = Math.cos(pt.angle) * r;
+                        let py = Math.sin(pt.angle) * r;
+                        if (ptIdx === 0) ctx.moveTo(px, py);
+                        else ctx.lineTo(px, py);
+                    }
+                    ctx.closePath();
+
+                    const isNextTarget = w.order === currentTargetIndex + 1;
+
+                    const waterGrad = ctx.createRadialGradient(0, 0, 2, 0, 0, w.radius * 1.2);
+                    if (isNextTarget) {
+                        waterGrad.addColorStop(0, '#a3cdff');
+                        waterGrad.addColorStop(0.5, '#4182c4');
+                        waterGrad.addColorStop(1, '#1e4878');
+                    } else {
+                        waterGrad.addColorStop(0, '#607994');
+                        waterGrad.addColorStop(1, '#2c3a47');
+                    }
+
+                    ctx.fillStyle = waterGrad;
+                    ctx.fill();
+
+                    ctx.strokeStyle = isNextTarget ? '#7db3eb' : '#4a5d6e';
+                    ctx.lineWidth = isNextTarget ? 2.2 : 1.2;
+                    ctx.stroke();
+
+                    // Sequence Number Badge
+                    ctx.fillStyle = '#ffffff';
+                    ctx.font = 'bold 12px Playfair Display, serif';
+                    ctx.textAlign = 'center';
+                    ctx.textBaseline = 'middle';
+                    ctx.fillText(`${w.order}`, 0, 1);
+
+                    ctx.restore();
+                }
+            });
+
+            // Tapering Roots
+            ctx.lineCap = 'round';
+            ctx.lineJoin = 'round';
+
+            roots.forEach(r => {
+                if (r.parent) {
+                    // Outer Bark
+                    ctx.strokeStyle = '#26190f';
+                    ctx.lineWidth = Math.max(2.5, r.radius * 1.5);
+                    ctx.beginPath();
+                    ctx.moveTo(r.parent.x, r.parent.y);
+                    ctx.lineTo(r.x, r.y);
+                    ctx.stroke();
+
+                    // Inner Root Body
+                    ctx.strokeStyle = '#5c823f';
+                    ctx.lineWidth = Math.max(1.5, r.radius * 0.95);
+                    ctx.beginPath();
+                    ctx.moveTo(r.parent.x, r.parent.y);
+                    ctx.lineTo(r.x, r.y);
+                    ctx.stroke();
+
+                    // Root Hair Fibers
+                    if (r.radius > 3) {
+                        let midX = (r.parent.x + r.x) / 2;
+                        let midY = (r.parent.y + r.y) / 2;
+                        ctx.strokeStyle = 'rgba(133, 173, 96, 0.45)';
+                        ctx.lineWidth = 1;
+                        ctx.beginPath();
+                        ctx.moveTo(midX, midY);
+                        ctx.lineTo(midX + Math.sin(r.x) * 7, midY + Math.cos(r.y) * 7);
+                        ctx.stroke();
+                    }
+                }
+            });
+
+            // Active Growing Tips
+            roots.forEach(r => {
+                ctx.fillStyle = r.active ? '#85ad60' : '#455e37';
+                ctx.beginPath();
+                ctx.arc(r.x, r.y, r.active ? 5.2 : 2.8, 0, Math.PI * 2);
+                ctx.fill();
+            });
+
+            // Drag Aim Line
+            if (isDragging && activeRootTip) {
+                ctx.strokeStyle = 'rgba(133, 173, 96, 0.85)';
+                ctx.lineWidth = 2.0;
+                ctx.setLineDash([4, 4]);
+                ctx.beginPath();
+                ctx.moveTo(activeRootTip.x, activeRootTip.y);
+                ctx.lineTo(dragCurrent.x, dragCurrent.y);
+                ctx.stroke();
+                ctx.setLineDash([]);
+
+                ctx.fillStyle = 'rgba(133, 173, 96, 0.35)';
+                ctx.beginPath();
+                ctx.arc(dragCurrent.x, dragCurrent.y, 7, 0, Math.PI * 2);
+                ctx.fill();
+            }
+
+            requestAnimationFrame(draw);
+        }
+
+        // Start Game Engine
+        resizeCanvas();
+        renderLevelSelect();
+        requestAnimationFrame(draw);
+    </script>
+</body>
+</html>

@@ -1,0 +1,197 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Roket Kaçışı</title>
+<style>
+html,body{margin:0;height:100%;overflow:hidden;background:#05060f;touch-action:none;user-select:none;-webkit-user-select:none}
+canvas{display:block;width:100vw;height:100vh}
+#fs{position:fixed;top:calc(10px + env(safe-area-inset-top,0px));right:10px;background:#ffffff22;color:#fff;border:1px solid #ffffff55;border-radius:8px;padding:8px 12px;font:600 14px system-ui,sans-serif;cursor:pointer;z-index:5}
+</style>
+<script>window.WG_ESC="addEventListener('keydown',function(e){if(e.code==='Escape'||e.key==='Escape'){try{parent.postMessage('wg-exit','*')}catch(_){}}},true);";addEventListener('keydown',function(e){if(e.code==='Escape'||e.key==='Escape'){try{parent.postMessage('wg-exit','*')}catch(_){}}},true);</script></head>
+<body>
+<canvas id="c"></canvas>
+<button id="fs">⛶ Tam Ekran</button>
+<script>
+(function(){
+const cv=document.getElementById('c'),ctx=cv.getContext('2d');
+const H=720;let W,S,dpr;
+function resize(){
+  dpr=window.devicePixelRatio||1;
+  cv.width=innerWidth*dpr;cv.height=innerHeight*dpr;
+  S=innerHeight/H;W=innerWidth/S;
+  ctx.setTransform(dpr*S,0,0,dpr*S,0,0);
+}
+addEventListener('resize',resize);resize();
+
+let best=0;
+try{best=+localStorage.getItem('roketBest')||0}catch(e){}
+
+// stars
+const stars=[];for(let i=0;i<120;i++)stars.push({x:Math.random()*2000,y:Math.random()*H,z:Math.random()*2+.4});
+
+let state='menu',score=0,t=0;
+const rocket={x:0,y:H/2,vy:0,r:16};
+let pipes=[],parts=[],shake=0;
+const GRAV=1500,FLAP=-480,SPEED=230,GAP=190,DIST=300;
+
+function reset(){
+  rocket.x=Math.min(W*0.28,260);rocket.y=H/2;rocket.vy=0;
+  pipes=[];parts=[];score=0;t=0;shake=0;
+  let x=W+100;for(let i=0;i<4;i++){addPipe(x);x+=DIST}
+}
+function addPipe(x){
+  const gy=120+Math.random()*(H-240-GAP)+GAP/2;
+  pipes.push({x:x,gy:gy,w:78,passed:false,seed:Math.random()*100});
+}
+function flap(){
+  if(state==='menu'){state='play';reset();rocket.vy=FLAP;return}
+  if(state==='play'){rocket.vy=FLAP;for(let i=0;i<8;i++)parts.push({x:rocket.x-14,y:rocket.y+4,vx:-80-Math.random()*120,vy:(Math.random()-.5)*120,l:.4+Math.random()*.3,c:Math.random()<.5?'#ffb020':'#ff5a2a'})}
+  else if(state==='dead'&&deadT>0.5){state='menu'}
+}
+let deadT=0;
+function die(){
+  if(state!=='play')return;
+  state='dead';deadT=0;shake=14;
+  for(let i=0;i<40;i++){const a=Math.random()*6.28,s=60+Math.random()*260;parts.push({x:rocket.x,y:rocket.y,vx:Math.cos(a)*s,vy:Math.sin(a)*s,l:.6+Math.random()*.6,c:['#ffb020','#ff5a2a','#fff','#ccc'][i%4]})}
+  if(score>best){best=score;try{localStorage.setItem('roketBest',best)}catch(e){}}
+}
+addEventListener('keydown',e=>{
+  if(e.code==='Space'||e.code==='ArrowUp'||e.code==='KeyW'){e.preventDefault();flap()}
+  if(e.code==='KeyF')toggleFS();
+});
+cv.addEventListener('pointerdown',e=>{e.preventDefault();flap()});
+function toggleFS(){
+  try{
+    if(!document.fullscreenElement)document.documentElement.requestFullscreen();
+    else document.exitFullscreen();
+  }catch(e){}
+}
+const fsb=document.getElementById('fs');
+fsb.addEventListener('pointerdown',e=>{e.stopPropagation()});
+fsb.addEventListener('click',e=>{e.stopPropagation();toggleFS()});
+document.addEventListener('fullscreenchange',()=>{fsb.style.display=document.fullscreenElement?'none':'block'});
+
+function update(dt){
+  for(const s of stars){s.x-=s.z*(state==='play'?40:15)*dt;if(s.x<0){s.x=W+Math.random()*50;s.y=Math.random()*H}}
+  for(let i=parts.length-1;i>=0;i--){const p=parts[i];p.x+=p.vx*dt;p.y+=p.vy*dt;p.l-=dt;if(p.l<=0)parts.splice(i,1)}
+  if(shake>0)shake=Math.max(0,shake-40*dt);
+  if(state==='menu'){rocket.x=Math.min(W*0.28,260);rocket.y=H/2+Math.sin(performance.now()/300)*14;return}
+  if(state==='dead'){deadT+=dt;return}
+  t+=dt;
+  const sp=SPEED+Math.min(score*4,110);
+  rocket.vy+=GRAV*dt;rocket.y+=rocket.vy*dt;
+  if(Math.random()<.9)parts.push({x:rocket.x-16,y:rocket.y+2,vx:-120,vy:(Math.random()-.5)*40,l:.25,c:'#ff8a2a'});
+  for(const p of pipes)p.x-=sp*dt;
+  if(pipes[0].x+pipes[0].w<-20){pipes.shift()}
+  const last=pipes[pipes.length-1];
+  if(last.x<W+60)addPipe(last.x+DIST);
+  for(const p of pipes){
+    if(!p.passed&&p.x+p.w<rocket.x){p.passed=true;score++}
+    const rx=rocket.x,ry=rocket.y,r=rocket.r-3;
+    if(rx+r>p.x&&rx-r<p.x+p.w){
+      if(ry-r<p.gy-GAP/2||ry+r>p.gy+GAP/2)die();
+    }
+  }
+  if(rocket.y>H-10||rocket.y<-40)die();
+}
+
+function drawRock(x,y,w,h,seed,top){
+  // asteroid column
+  const g=ctx.createLinearGradient(x,0,x+w,0);
+  g.addColorStop(0,'#4a4458');g.addColorStop(.5,'#6d6580');g.addColorStop(1,'#3a3548');
+  ctx.fillStyle=g;ctx.fillRect(x,y,w,h);
+  // craters
+  ctx.fillStyle='#00000030';
+  for(let i=0;i<Math.ceil(h/60);i++){
+    const cy=y+((seed*13+i*47)%Math.max(h-10,1)),cx=x+14+((seed*7+i*23)%(w-28));
+    ctx.beginPath();ctx.arc(cx,cy,5+((i*7)%5),0,6.28);ctx.fill();
+  }
+  // cap
+  const cy=top?y+h-22:y;
+  ctx.fillStyle='#857b9c';ctx.fillRect(x-6,cy,w+12,22);
+  ctx.fillStyle='#00000025';ctx.fillRect(x-6,cy+(top?16:0),w+12,6);
+}
+
+function drawRocket(){
+  ctx.save();ctx.translate(rocket.x,rocket.y);
+  const a=state==='menu'?0:Math.max(-.5,Math.min(1.1,rocket.vy/700));
+  ctx.rotate(a);
+  // flame
+  if(state!=='dead'){
+    const f=8+Math.random()*10;
+    ctx.fillStyle='#ff7a1a';ctx.beginPath();ctx.moveTo(-14,-6);ctx.lineTo(-14-f-8,0);ctx.lineTo(-14,6);ctx.fill();
+    ctx.fillStyle='#ffe066';ctx.beginPath();ctx.moveTo(-14,-3);ctx.lineTo(-14-f,0);ctx.lineTo(-14,3);ctx.fill();
+  }
+  // fins
+  ctx.fillStyle='#d6314a';
+  ctx.beginPath();ctx.moveTo(-14,-6);ctx.lineTo(-22,-17);ctx.lineTo(-4,-8);ctx.fill();
+  ctx.beginPath();ctx.moveTo(-14,6);ctx.lineTo(-22,17);ctx.lineTo(-4,8);ctx.fill();
+  // body
+  ctx.fillStyle='#f2f4f8';
+  ctx.beginPath();ctx.moveTo(-16,-8);ctx.lineTo(8,-9);ctx.quadraticCurveTo(26,0,8,9);ctx.lineTo(-16,8);ctx.closePath();ctx.fill();
+  ctx.fillStyle='#d6314a';
+  ctx.beginPath();ctx.moveTo(8,-9);ctx.quadraticCurveTo(26,0,8,9);ctx.quadraticCurveTo(14,0,8,-9);ctx.fill();
+  // window
+  ctx.fillStyle='#4aa8ff';ctx.beginPath();ctx.arc(-2,0,5,0,6.28);ctx.fill();
+  ctx.fillStyle='#ffffff90';ctx.beginPath();ctx.arc(-3.5,-1.5,1.8,0,6.28);ctx.fill();
+  ctx.restore();
+}
+
+function text(s,x,y,size,color,align){
+  ctx.font='700 '+size+'px system-ui,sans-serif';ctx.textAlign=align||'center';
+  ctx.fillStyle='#00000080';ctx.fillText(s,x+2,y+3);
+  ctx.fillStyle=color||'#fff';ctx.fillText(s,x,y);
+}
+
+function draw(){
+  // sky
+  const bg=ctx.createLinearGradient(0,0,0,H);
+  bg.addColorStop(0,'#05060f');bg.addColorStop(.6,'#150d33');bg.addColorStop(1,'#3a1650');
+  ctx.fillStyle=bg;ctx.fillRect(0,0,W,H);
+  // planet
+  const px=W*0.8,py=H*0.72;
+  const pg=ctx.createRadialGradient(px-30,py-30,10,px,py,120);
+  pg.addColorStop(0,'#ff9a5a');pg.addColorStop(1,'#7a2a4a');
+  ctx.fillStyle=pg;ctx.beginPath();ctx.arc(px,py,110,0,6.28);ctx.fill();
+  // stars
+  for(const s of stars){ctx.fillStyle='rgba(255,255,255,'+(0.35+s.z*0.25)+')';ctx.fillRect(s.x,s.y,s.z,s.z)}
+  ctx.save();
+  if(shake>0)ctx.translate((Math.random()-.5)*shake,(Math.random()-.5)*shake);
+  for(const p of pipes){
+    drawRock(p.x,0,p.w,p.gy-GAP/2,p.seed,true);
+    drawRock(p.x,p.gy+GAP/2,p.w,H-(p.gy+GAP/2),p.seed+5,false);
+  }
+  for(const p of parts){ctx.globalAlpha=Math.max(0,Math.min(1,p.l*2.5));ctx.fillStyle=p.c;ctx.fillRect(p.x,p.y,4,4)}
+  ctx.globalAlpha=1;
+  if(state!=='dead')drawRocket();
+  ctx.restore();
+
+  if(state==='play'){text(String(score),W/2,90,64)}
+  if(state==='menu'){
+    text('ROKET KAÇIŞI',W/2,H*0.25,64,'#ffd166');
+    text('Asteroit sütunları arasından geç!',W/2,H*0.25+44,24,'#fff');
+    text('Boşluk / Tıkla / Dokun: Yüksel',W/2,H*0.78,24,'#cfd8ff');
+    text('F: Tam ekran   •   En iyi: '+best,W/2,H*0.78+36,20,'#9aa6d8');
+  }
+  if(state==='dead'){
+    ctx.fillStyle='#000000a0';ctx.fillRect(0,0,W,H);
+    text('Roket Patladı!',W/2,H*0.35,60,'#ff5a5a');
+    text('Skor: '+score,W/2,H*0.35+60,40);
+    text('En iyi: '+best,W/2,H*0.35+105,28,'#ffd166');
+    if(deadT>0.5)text('Tekrar için dokun / Boşluk',W/2,H*0.35+170,24,'#cfd8ff');
+  }
+}
+
+let last=performance.now();
+function loop(now){
+  const dt=Math.min(0.033,(now-last)/1000);last=now;
+  update(dt);draw();requestAnimationFrame(loop);
+}
+reset();
+requestAnimationFrame(loop);
+})();
+</script>
+</body>
+</html>

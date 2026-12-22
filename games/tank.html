@@ -1,0 +1,1216 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Tank Çarpışması</title>
+    <!-- Tailwind CSS for UI layout -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Retro & Modern Fonts -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;800&family=Press+Start+2P&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #0b1320;
+            color: #f8fafc;
+            user-select: none;
+            -webkit-user-select: none;
+        }
+        .pixel-font {
+            font-family: 'Press Start 2P', monospace;
+        }
+        canvas {
+            background: #1b2e1b;
+            box-shadow: 0 20px 40px -10px rgba(0, 0, 0, 0.8), 0 0 30px rgba(34, 197, 94, 0.1);
+            border-radius: 1rem;
+        }
+    </style>
+<script>window.WG_ESC="addEventListener('keydown',function(e){if(e.code==='Escape'||e.key==='Escape'){try{parent.postMessage('wg-exit','*')}catch(_){}}},true);";addEventListener('keydown',function(e){if(e.code==='Escape'||e.key==='Escape'){try{parent.postMessage('wg-exit','*')}catch(_){}}},true);</script></head>
+<body class="min-h-screen flex flex-col items-center justify-between p-3 sm:p-5 selection:bg-emerald-500 selection:text-white">
+
+    <header class="w-full max-w-5xl flex flex-col sm:flex-row items-center justify-between py-3 px-4 border-b border-slate-800 gap-4">
+        <div class="flex items-center space-x-3">
+            <div class="w-10 h-10 rounded-xl bg-gradient-to-tr from-emerald-600 to-teal-400 flex items-center justify-center shadow-lg shadow-emerald-600/30">
+                <svg class="w-6 h-6 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z"></path>
+                </svg>
+            </div>
+            <div>
+                <h1 class="pixel-font text-lg md:text-xl text-transparent bg-clip-text bg-gradient-to-r from-emerald-400 to-cyan-400">TANK ÇARPIŞMASI</h1>
+                <p id="mode-subtitle" class="text-xs text-slate-400">2 Oyunculu Mod & Kesintisiz Hızlı Turlar</p>
+            </div>
+        </div>
+
+        <!-- Dynamic Scoreboard -->
+        <div class="flex items-center gap-6 bg-slate-900/90 border border-slate-800 px-6 py-2.5 rounded-2xl shadow-inner">
+            <div class="text-center">
+                <div class="text-[11px] font-bold text-cyan-400 mb-0.5">MAVİ TANK (P1)</div>
+                <div id="p1-score" class="pixel-font text-2xl text-cyan-300">0</div>
+            </div>
+            <div class="text-slate-600 font-black text-lg px-2">VS</div>
+            <div class="text-center">
+                <div id="p2-label" class="text-[11px] font-bold text-rose-400 mb-0.5">KIRMIZI TANK (P2)</div>
+                <div id="p2-score" class="pixel-font text-2xl text-rose-300">0</div>
+            </div>
+        </div>
+
+        <!-- Audio Toggle Button -->
+        <button id="sound-btn" onclick="toggleAudio()" class="flex items-center gap-2 bg-slate-800 hover:bg-slate-700 text-xs px-4 py-2.5 rounded-xl border border-slate-700 transition cursor-pointer shadow-md active:scale-95">
+            <span id="sound-icon" class="text-base">🔊</span>
+            <span id="sound-text" class="font-semibold">Ses & Müzik: Açık</span>
+        </button>
+    </header>
+
+    <main class="w-full max-w-5xl flex flex-col items-center my-4 relative">
+        <div class="relative w-full flex justify-center">
+            
+            <!-- Game Canvas -->
+            <canvas id="gameCanvas" width="960" height="580" class="w-full max-w-[960px] h-auto object-contain border border-emerald-900/40"></canvas>
+
+            <!-- Game Overlay Screens -->
+            <div id="overlay" class="absolute inset-0 bg-slate-950/85 backdrop-blur-md rounded-2xl flex flex-col items-center justify-center p-6 text-center transition-all duration-300 z-20">
+                <div id="overlay-content" class="max-w-lg flex flex-col items-center">
+                    <h2 id="overlay-title" class="pixel-font text-2xl sm:text-3xl text-emerald-400 mb-2 drop-shadow-[0_4px_12px_rgba(16,185,129,0.4)]">TANK ÇARPIŞMASI</h2>
+                    
+                    <p id="overlay-desc" class="text-slate-300 text-xs sm:text-sm mb-4 leading-relaxed">
+                        Modunuzu seçin! Tanklar dururken döner, harekete basılınca kilitlenip <strong>düz ilerler</strong>. Tur aralarında bekleme yok! Hedef: 3 Skor!
+                    </p>
+
+                    <!-- Game Mode Selection Cards -->
+                    <div class="grid grid-cols-2 gap-3 w-full mb-5">
+                        <button id="mode-vs-btn" onclick="selectGameMode('2P')" class="flex flex-col items-center p-3 rounded-xl border border-emerald-500 bg-emerald-950/40 hover:bg-emerald-900/50 transition cursor-pointer text-left">
+                            <span class="text-xl mb-1">🎮 VS 🎮</span>
+                            <span class="pixel-font text-[11px] text-emerald-300 font-bold">2 OYUNCULU</span>
+                            <span class="text-[10px] text-slate-400 text-center mt-1">Yanındaki arkadaşınla kapış</span>
+                        </button>
+
+                        <button id="mode-ai-btn" onclick="selectGameMode('AI')" class="flex flex-col items-center p-3 rounded-xl border border-slate-700 bg-slate-900/60 hover:bg-slate-800/80 transition cursor-pointer text-left opacity-70 hover:opacity-100">
+                            <span class="text-xl mb-1">🤖 VS 🤖</span>
+                            <span class="pixel-font text-[11px] text-rose-300 font-bold">BOT MODU</span>
+                            <span class="text-[10px] text-slate-400 text-center mt-1">Yapay Zekaya Karşı Oyna</span>
+                        </button>
+                    </div>
+
+                    <!-- Player Controls Table -->
+                    <div class="grid grid-cols-2 gap-4 text-xs text-slate-300 bg-slate-900/90 p-4 rounded-xl border border-slate-800 mb-5 w-full text-left">
+                        <div class="border-r border-slate-800 pr-3">
+                            <strong class="text-cyan-400 block mb-2 text-sm flex items-center gap-1.5">
+                                <span class="w-2.5 h-2.5 rounded-full bg-cyan-400"></span> MAVİ OYUNCU
+                            </strong>
+                            <p class="mb-1"><kbd class="px-1.5 py-0.5 bg-slate-800 rounded border border-slate-700 text-cyan-300 font-mono">W</kbd> : İleri Git</p>
+                            <p><kbd class="px-1.5 py-0.5 bg-slate-800 rounded border border-slate-700 text-cyan-300 font-mono">S</kbd> : Ateş Et</p>
+                        </div>
+                        <div class="pl-1">
+                            <strong id="p2-control-title" class="text-rose-400 block mb-2 text-sm flex items-center gap-1.5">
+                                <span class="w-2.5 h-2.5 rounded-full bg-rose-400"></span> KIRMIZI (P2)
+                            </strong>
+                            <div id="p2-controls-text">
+                                <p class="mb-1"><kbd class="px-1.5 py-0.5 bg-slate-800 rounded border border-slate-700 text-rose-300 font-mono">↑ Ok</kbd> : İleri Git</p>
+                                <p><kbd class="px-1.5 py-0.5 bg-slate-800 rounded border border-slate-700 text-rose-300 font-mono">↓ Ok</kbd> : Ateş Et</p>
+                            </div>
+                        </div>
+                    </div>
+
+                    <button id="start-btn" onclick="startGame()" class="pixel-font bg-gradient-to-r from-emerald-500 to-teal-600 hover:from-emerald-400 hover:to-teal-500 text-white text-xs sm:text-sm px-8 py-4 rounded-xl shadow-lg shadow-emerald-500/30 transition-all transform hover:-translate-y-0.5 active:translate-y-0 cursor-pointer w-full sm:w-auto">
+                        SAVAŞI BAŞLAT
+                    </button>
+                </div>
+            </div>
+
+        </div>
+    </main>
+
+    <footer class="w-full max-w-5xl py-3 border-t border-slate-800 flex flex-col sm:flex-row items-center justify-between text-xs text-slate-400 gap-2">
+        <div id="footer-controls" class="flex items-center space-x-6">
+            <span class="flex items-center gap-2"><span class="w-2 h-2 rounded-full bg-cyan-400"></span> <strong>P1:</strong> W (İleri) / S (Ateş)</span>
+            <span id="footer-p2" class="flex items-center gap-2"><span class="w-2 h-2 rounded-full bg-rose-400"></span> <strong>P2:</strong> Yukarı Ok (İleri) / Aşağı Ok (Ateş)</span>
+        </div>
+        <p class="text-slate-500">Hedef: 3 Skora Ulaşan Kazanır</p>
+    </footer>
+
+    <script>
+        const canvas = document.getElementById('gameCanvas');
+        const ctx = canvas.getContext('2d');
+
+        // UI elements
+        const overlay = document.getElementById('overlay');
+        const overlayTitle = document.getElementById('overlay-title');
+        const overlayDesc = document.getElementById('overlay-desc');
+        const startBtn = document.getElementById('start-btn');
+        const p1ScoreEl = document.getElementById('p1-score');
+        const p2ScoreEl = document.getElementById('p2-score');
+        const soundText = document.getElementById('sound-text');
+        const soundIcon = document.getElementById('sound-icon');
+        const p2Label = document.getElementById('p2-label');
+        const p2ControlTitle = document.getElementById('p2-control-title');
+        const p2ControlsText = document.getElementById('p2-controls-text');
+        const modeSubtitle = document.getElementById('mode-subtitle');
+        const footerP2 = document.getElementById('footer-p2');
+
+        // Game parameters
+        const WINNING_SCORE = 3;
+        let p1Score = 0;
+        let p2Score = 0;
+        let gameState = 'MENU'; // 'MENU', 'PLAYING', 'ROUND_END', 'GAME_OVER'
+        let paused = false;
+        let roundEndTimer = 0;
+        let gameMode = '2P'; // '2P' or 'AI'
+        let audioMuted = false;
+
+        // Input Handling with Blur Fix
+        const keys = {};
+        window.addEventListener('keydown', (e) => {
+            keys[e.key.toLowerCase()] = true;
+            { const k = e.key.toLowerCase(); if ((k === 'p' || k === 'escape') && !e.repeat) togglePause(); }
+            if (["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", " ", "w", "s"].includes(e.key) || ["ArrowUp", "ArrowDown"].includes(e.code)) {
+                e.preventDefault();
+            }
+        });
+        window.addEventListener('keyup', (e) => {
+            keys[e.key.toLowerCase()] = false;
+        });
+        window.addEventListener('blur', () => {
+            for (let k in keys) keys[k] = false;
+            autoPause();
+        });
+        document.addEventListener('visibilitychange', () => { if (document.hidden) autoPause(); });
+
+        function togglePause() {
+            if (gameState === 'PLAYING' || gameState === 'ROUND_END') paused = !paused;
+            else paused = false;
+        }
+        function autoPause() {
+            if (gameState === 'PLAYING' || gameState === 'ROUND_END') paused = true;
+        }
+
+        // Arena lists & objects
+        let tank1, tank2;
+        let bullets = [];
+        let particles = [];
+        let trackMarks = [];
+        let muzzleFlashes = [];
+        let obstacles = [];
+        let trees = [];
+        let ai = null;
+
+        let audioCtx = null;
+        let musicInterval = null;
+        let noteStep = 0;
+
+        function initAudio() {
+            if (!audioCtx) {
+                const AudioContext = window.AudioContext || window.webkitAudioContext;
+                if (AudioContext) {
+                    audioCtx = new AudioContext();
+                    startSynthMusic();
+                }
+            } else if (audioCtx.state === 'suspended') {
+                audioCtx.resume();
+            }
+        }
+
+        function toggleAudio() {
+            audioMuted = !audioMuted;
+            if (audioMuted) {
+                soundIcon.textContent = "🔇";
+                soundText.textContent = "Ses & Müzik: Kapalı";
+                if (audioCtx && audioCtx.state === 'running') {
+                    audioCtx.suspend();
+                }
+            } else {
+                soundIcon.textContent = "🔊";
+                soundText.textContent = "Ses & Müzik: Açık";
+                initAudio();
+            }
+        }
+
+        function playSoundEffect(type) {
+            if (audioMuted || !audioCtx || audioCtx.state !== 'running') return;
+
+            try {
+                const now = audioCtx.currentTime;
+                if (type === 'shoot') {
+                    const osc = audioCtx.createOscillator();
+                    const gain = audioCtx.createGain();
+                    osc.type = 'sawtooth';
+                    osc.frequency.setValueAtTime(320, now);
+                    osc.frequency.exponentialRampToValueAtTime(40, now + 0.12);
+                    gain.gain.setValueAtTime(0.2, now);
+                    gain.gain.linearRampToValueAtTime(0.01, now + 0.12);
+                    osc.connect(gain);
+                    gain.connect(audioCtx.destination);
+                    osc.start(now);
+                    osc.stop(now + 0.12);
+                } else if (type === 'explode') {
+                    const osc = audioCtx.createOscillator();
+                    const gain = audioCtx.createGain();
+                    osc.type = 'square';
+                    osc.frequency.setValueAtTime(120, now);
+                    osc.frequency.exponentialRampToValueAtTime(20, now + 0.4);
+                    gain.gain.setValueAtTime(0.4, now);
+                    gain.gain.linearRampToValueAtTime(0.01, now + 0.4);
+                    osc.connect(gain);
+                    gain.connect(audioCtx.destination);
+                    osc.start(now);
+                    osc.stop(now + 0.4);
+                }
+            } catch (e) {}
+        }
+
+        function startSynthMusic() {
+            if (musicInterval) return;
+            const melody = [110, 110, 130, 110, 146, 130, 110, 98];
+            musicInterval = setInterval(() => {
+                if (audioMuted || !audioCtx || audioCtx.state !== 'running' || gameState !== 'PLAYING' || paused) return;
+                try {
+                    const now = audioCtx.currentTime;
+                    const osc = audioCtx.createOscillator();
+                    const gain = audioCtx.createGain();
+                    osc.type = 'triangle';
+                    osc.frequency.setValueAtTime(melody[noteStep % melody.length], now);
+                    gain.gain.setValueAtTime(0.04, now);
+                    gain.gain.linearRampToValueAtTime(0.001, now + 0.18);
+                    osc.connect(gain);
+                    gain.connect(audioCtx.destination);
+                    osc.start(now);
+                    osc.stop(now + 0.18);
+                    noteStep++;
+                } catch (e) {}
+            }, 220);
+        }
+
+        function buildArena() {
+            obstacles = [
+                { x: 220, y: 120, w: 50, h: 340, type: 'stone', r: 8 },
+                { x: 690, y: 120, w: 50, h: 340, type: 'stone', r: 8 },
+                { x: 430, y: 80, w: 100, h: 50, type: 'wood', r: 6 },
+                { x: 430, y: 450, w: 100, h: 50, type: 'wood', r: 6 }
+            ];
+
+            trees = [
+                { x: 100, y: 80, radius: 32 },
+                { x: 860, y: 80, radius: 32 },
+                { x: 100, y: 500, radius: 32 },
+                { x: 860, y: 500, radius: 32 },
+                { x: 480, y: 290, radius: 38 }
+            ];
+        }
+
+        function resetTanks() {
+            tank1 = {
+                x: 120,
+                y: 270,
+                w: 36,
+                h: 36,
+                angle: 0,
+                rotSpeed: 0.045,
+                moveSpeed: 3.2,
+                color: '#0EA5E9',
+                accentColor: '#0284C7',
+                hp: 1,
+                lastShot: 0,
+                shootCooldown: 400,
+                barrelLength: 22,
+                isMoving: false,
+                dead: false
+            };
+
+            tank2 = {
+                x: 800,
+                y: 270,
+                w: 36,
+                h: 36,
+                angle: Math.PI,
+                rotSpeed: 0.045,
+                moveSpeed: 3.2,
+                color: '#F43F5E',
+                accentColor: '#E11D48',
+                hp: 1,
+                lastShot: 0,
+                shootCooldown: 400,
+                barrelLength: 22,
+                isMoving: false,
+                dead: false
+            };
+
+            bullets = [];
+            particles = [];
+            muzzleFlashes = [];
+            trackMarks = [];
+            resetAI();
+        }
+
+        function checkRectCollision(r1, r2) {
+            return !(r1.x + r1.w < r2.x ||
+                     r1.x > r2.x + r2.w ||
+                     r1.y + r1.h < r2.y ||
+                     r1.y > r2.y + r2.h);
+        }
+
+        function spawnMuzzleEffect(x, y, angle) {
+            muzzleFlashes.push({ x, y, angle, size: 14, life: 1 });
+            playSoundEffect('shoot');
+        }
+
+        function spawnExplosion(x, y, color) {
+            playSoundEffect('explode');
+            for (let i = 0; i < 30; i++) {
+                const speed = Math.random() * 5 + 1;
+                const angle = Math.random() * Math.PI * 2;
+                particles.push({
+                    x: x,
+                    y: y,
+                    vx: Math.cos(angle) * speed,
+                    vy: Math.sin(angle) * speed,
+                    radius: Math.random() * 4 + 2,
+                    color: i % 2 === 0 ? color : '#f59e0b',
+                    alpha: 1,
+                    decay: Math.random() * 0.03 + 0.015
+                });
+            }
+        }
+
+        function updateScoreDisplay() {
+            p1ScoreEl.textContent = p1Score;
+            p2ScoreEl.textContent = p2Score;
+        }
+
+        function selectGameMode(mode) {
+            gameMode = mode;
+            const vsBtn = document.getElementById('mode-vs-btn');
+            const aiBtn = document.getElementById('mode-ai-btn');
+
+            if (mode === '2P') {
+                vsBtn.className = "flex flex-col items-center p-3 rounded-xl border border-emerald-500 bg-emerald-950/40 transition cursor-pointer text-left";
+                aiBtn.className = "flex flex-col items-center p-3 rounded-xl border border-slate-700 bg-slate-900/60 hover:bg-slate-800/80 transition cursor-pointer text-left opacity-70 hover:opacity-100";
+                
+                p2Label.textContent = "KIRMIZI TANK (P2)";
+                p2ControlTitle.innerHTML = `<span class="w-2.5 h-2.5 rounded-full bg-rose-400"></span> KIRMIZI (P2)`;
+                p2ControlsText.innerHTML = `
+                    <p class="mb-1"><kbd class="px-1.5 py-0.5 bg-slate-800 rounded border border-slate-700 text-rose-300 font-mono">↑ Ok</kbd> : İleri Git</p>
+                    <p><kbd class="px-1.5 py-0.5 bg-slate-800 rounded border border-slate-700 text-rose-300 font-mono">↓ Ok</kbd> : Ateş Et</p>
+                `;
+                modeSubtitle.textContent = "2 Oyunculu Mod & Kesintisiz Hızlı Turlar";
+                footerP2.style.display = "flex";
+            } else {
+                aiBtn.className = "flex flex-col items-center p-3 rounded-xl border border-rose-500 bg-rose-950/40 transition cursor-pointer text-left";
+                vsBtn.className = "flex flex-col items-center p-3 rounded-xl border border-slate-700 bg-slate-900/60 hover:bg-slate-800/80 transition cursor-pointer text-left opacity-70 hover:opacity-100";
+                
+                p2Label.textContent = "YAPAY ZEKA (BOT)";
+                p2ControlTitle.innerHTML = `<span class="w-2.5 h-2.5 rounded-full bg-rose-400"></span> YAPAY ZEKA`;
+                p2ControlsText.innerHTML = `<p class="text-rose-300 font-medium py-2"> Kurnaz Bot: yol bulur, mermiden kaçar, önden nişan alır!</p>`;
+                modeSubtitle.textContent = "Yapay Zeka Rakip Modu";
+                footerP2.style.display = "none";
+            }
+        }
+
+        function startGame() {
+            initAudio();
+            p1Score = 0;
+            p2Score = 0;
+            updateScoreDisplay();
+            trackMarks = [];
+            resetTanks();
+            paused = false;
+            roundEndTimer = 0;
+            gameState = 'PLAYING';
+            overlay.classList.add('opacity-0', 'pointer-events-none');
+        }
+
+        // =====================================================================
+        //  GELİŞMİŞ YAPAY ZEKA
+        //  Bot, oyuncuyla AYNI fizik kurallarını kullanır: ya ilerler (açı kilitli)
+        //  ya da durup döner. Her karede sadece {move, shoot, turn} kararı verir.
+        //  Yetenekler: yol bulma (BFS), mermiden kaçma, önden nişan (lead),
+        //  pozisyon alma / dönerek strafe, sıkışınca kurtulma, rastgele insansı hata.
+        // =====================================================================
+        const AI_BULLET_SPEED = 9.5;
+        const AI_CELL = 10;
+
+        // ---- ZORLUK AYARLARI (buradan oynayabilirsin) ----
+        const AI_AIM_ERROR = 70;        // nişan hatası (piksel). Büyüdükçe daha çok ıskalar
+        const AI_LEAD = 0.15;           // önden nişan gücü (0 = hiç, 1 = tam)
+        const AI_REACT_MIN = 24;        // mermiye tepki süresi (kare; 60 kare = 1 sn)
+        const AI_REACT_RANGE = 24;      // tepki süresine eklenen rastgelelik
+        const AI_IGNORE_BULLET = 0.55;  // mermiyi hiç fark etmeme olasılığı
+        const AI_FIRE_DELAY_MIN = 700;  // atışlar arası ek bekleme (ms)
+        const AI_FIRE_DELAY_RANGE = 900;
+        const AI_TURN_SPEED = 0.55;     // dönüş hızı çarpanı (1 = senin tankın kadar)
+
+        function resetAI() {
+            ai = {
+                t: 0,
+                mode: 'HUNT',          // HUNT (yol bul) | AIM (nişan al) | MANEUVER (pozisyon al)
+                modeUntil: 0,
+                heading: null,         // manevra yönü
+                orbitDir: Math.random() < 0.5 ? 1 : -1,
+                waypoint: null,
+                nextPath: 0,
+                nextShotAt: Date.now() + 500 + Math.random() * 500,
+                aimOff: (Math.random() * 2 - 1) * AI_AIM_ERROR,
+                px: null, py: null, vx: 0, vy: 0,   // oyuncu hız tahmini
+                seen: new WeakMap(),   // mermi -> bot'un fark ettiği kare (tepki süresi)
+                chkX: 0, chkY: 0, moveReq: 0,
+                escapeUntil: 0, escapeHeading: 0
+            };
+        }
+
+        function aiNorm(a) {
+            while (a > Math.PI) a -= Math.PI * 2;
+            while (a < -Math.PI) a += Math.PI * 2;
+            return a;
+        }
+
+        // Tank merkezi bu noktada olabilir mi?
+        function aiBlocked(x, y, pad) {
+            if (x < 27 || x > canvas.width - 27 || y < 27 || y > canvas.height - 27) return true;
+            for (const o of obstacles) {
+                if (x > o.x - pad && x < o.x + o.w + pad && y > o.y - pad && y < o.y + o.h + pad) return true;
+            }
+            return false;
+        }
+
+        // Verilen yönde tank ne kadar serbestçe ilerleyebilir?
+        function aiRayFree(x, y, ang, max) {
+            const cx = Math.cos(ang), cy = Math.sin(ang);
+            for (let d = 6; d <= max; d += 6) {
+                if (aiBlocked(x + cx * d, y + cy * d, 18)) return d - 6;
+            }
+            return max;
+        }
+
+        // İki nokta arasında mermiyi durduracak engel var mı? (ağaçlar mermiyi durdurmaz)
+        function aiLineClear(x1, y1, x2, y2, pad) {
+            const dx = x2 - x1, dy = y2 - y1;
+            const len = Math.hypot(dx, dy);
+            const steps = Math.max(1, Math.ceil(len / 6));
+            for (let i = 1; i < steps; i++) {
+                const x = x1 + dx * i / steps, y = y1 + dy * i / steps;
+                for (const o of obstacles) {
+                    if (x > o.x - pad && x < o.x + o.w + pad && y > o.y - pad && y < o.y + o.h + pad) return false;
+                }
+            }
+            return true;
+        }
+
+        // Oyuncunun hareketini hesaba katarak önden nişan noktası
+        function aiAimPoint(bx, by) {
+            const px = ai.px, py = ai.py;
+            let t = Math.hypot(px - bx, py - by) / AI_BULLET_SPEED;
+            let ax = px, ay = py;
+            for (let i = 0; i < 3; i++) {
+                t = Math.min(t, 55);
+                ax = px + ai.vx * t * AI_LEAD;
+                ay = py + ai.vy * t * AI_LEAD;
+                t = Math.hypot(ax - bx, ay - by) / AI_BULLET_SPEED;
+            }
+            ax = Math.max(28, Math.min(canvas.width - 28, ax));
+            ay = Math.max(28, Math.min(canvas.height - 28, ay));
+            // Tahmin edilen nokta engelin arkasındaysa gerçek konuma nişan al
+            if (!aiLineClear(bx, by, ax, ay, 3)) { ax = px; ay = py; }
+            // İnsansı küçük nişan hatası (bazen ıskalar)
+            const d = Math.hypot(ax - bx, ay - by) || 1;
+            const ox = (-(ay - by) / d) * ai.aimOff;
+            const oy = ((ax - bx) / d) * ai.aimOff;
+            return { x: ax + ox, y: ay + oy };
+        }
+
+        // Hedefe giden en kısa yolu bul: oyuncuyu görebileceği en yakın hücre
+        function aiPlanPath(bx, by, px, py) {
+            const cols = Math.ceil(canvas.width / AI_CELL), rows = Math.ceil(canvas.height / AI_CELL);
+            const prev = new Int32Array(cols * rows).fill(-2);
+            const sc = Math.max(0, Math.min(cols - 1, Math.floor(bx / AI_CELL)));
+            const sr = Math.max(0, Math.min(rows - 1, Math.floor(by / AI_CELL)));
+            const start = sr * cols + sc;
+            const queue = [start];
+            prev[start] = -1;
+            let head = 0, goal = -1;
+            const dirs = [[1,0],[-1,0],[0,1],[0,-1],[1,1],[1,-1],[-1,1],[-1,-1]];
+
+            while (head < queue.length) {
+                const cur = queue[head++];
+                const cc = cur % cols, cr = (cur - cc) / cols;
+                const x = cc * AI_CELL + AI_CELL / 2, y = cr * AI_CELL + AI_CELL / 2;
+                if (cur !== start && Math.hypot(x - px, y - py) > 100 && aiLineClear(x, y, px, py, 3)) {
+                    goal = cur;
+                    break;
+                }
+                for (const [dc, dr] of dirs) {
+                    const nc = cc + dc, nr = cr + dr;
+                    if (nc < 0 || nr < 0 || nc >= cols || nr >= rows) continue;
+                    const ni = nr * cols + nc;
+                    if (prev[ni] !== -2) continue;
+                    const nx = nc * AI_CELL + AI_CELL / 2, ny = nr * AI_CELL + AI_CELL / 2;
+                    if (aiBlocked(nx, ny, 22)) continue;
+                    if (dc !== 0 && dr !== 0) {
+                        // köşeden kesmeyi engelle
+                        if (aiBlocked(x + dc * AI_CELL, y, 22) || aiBlocked(x, y + dr * AI_CELL, 22)) continue;
+                    }
+                    prev[ni] = cur;
+                    queue.push(ni);
+                }
+            }
+            if (goal < 0) return null;
+
+            const path = [];
+            for (let n = goal; n !== -1; n = prev[n]) {
+                const c = n % cols, r = (n - c) / cols;
+                path.push({ x: c * AI_CELL + AI_CELL / 2, y: r * AI_CELL + AI_CELL / 2 });
+            }
+            path.reverse();
+
+            // Yolu düzleştir: görüş hattı açık olan en uzak noktayı seç
+            let target = path[Math.min(1, path.length - 1)];
+            for (let i = Math.min(path.length - 1, 16); i >= 1; i--) {
+                const n = path[i];
+                const d = Math.hypot(n.x - bx, n.y - by);
+                const a = Math.atan2(n.y - by, n.x - bx);
+                if (aiRayFree(bx, by, a, d) >= d - 6) { target = n; break; }
+            }
+            return target;
+        }
+
+        // İstenen yöne dön; yeterince hizalıysa ilerle (ilerlerken açı kilitlenir)
+        function aiSteer(c, desired, moveTol) {
+            const diff = aiNorm(desired - tank2.angle);
+            c.turn = Math.max(-tank2.rotSpeed * AI_TURN_SPEED, Math.min(tank2.rotSpeed * AI_TURN_SPEED, diff));
+            c.move = Math.abs(diff) < moveTol;
+        }
+
+        // Bota doğru gelen mermi / oyuncunun namlu hattı tehdidi
+        function aiFindThreat(bx, by) {
+            let best = null;
+            for (const b of bullets) {
+                if (b.owner !== 1) continue;
+                let seenAt = ai.seen.get(b);
+                if (seenAt === undefined) {
+                    seenAt = ai.t + AI_REACT_MIN + Math.floor(Math.random() * AI_REACT_RANGE);   // tepki süresi
+                    if (Math.random() < AI_IGNORE_BULLET) seenAt = Infinity;           // bazen mermiyi hiç fark etmez
+                    ai.seen.set(b, seenAt);
+                }
+                if (ai.t < seenAt) continue;
+                const sp = Math.hypot(b.vx, b.vy);
+                const ux = b.vx / sp, uy = b.vy / sp;
+                const rx = bx - b.x, ry = by - b.y;
+                const along = rx * ux + ry * uy;
+                if (along < 0 || along > 380) continue;
+                const perp = rx * uy - ry * ux;
+                if (Math.abs(perp) > 30) continue;
+                if (!aiLineClear(b.x, b.y, bx, by, 0)) continue;
+                const time = along / sp;
+                if (!best || time < best.time) best = { ux, uy, perp, time };
+            }
+            // Oyuncu namlusunu kilitleyip ilerliyorsa ve ateşe hazırsa hattından çık
+            if (false && !best && tank1.isMoving && Date.now() - tank1.lastShot > tank1.shootCooldown) {
+                const ux = Math.cos(tank1.angle), uy = Math.sin(tank1.angle);
+                const rx = bx - ai.px, ry = by - ai.py;
+                const along = rx * ux + ry * uy;
+                const perp = rx * uy - ry * ux;
+                if (along > 70 && along < 520 && Math.abs(perp) < 30 && aiLineClear(ai.px, ai.py, bx, by, 0)) {
+                    best = { ux, uy, perp, time: 99 };
+                }
+            }
+            return best;
+        }
+
+        function aiDodge(c, th, bx, by) {
+            const base = Math.atan2(th.uy, th.ux);
+            const cands = [base + Math.PI / 2, base - Math.PI / 2];
+            let bestH = cands[0], bestS = -1e9;
+            for (let i = 0; i < 2; i++) {
+                const h = cands[i];
+                const free = aiRayFree(bx, by, h, 100);
+                const diff = Math.abs(aiNorm(h - tank2.angle));
+                // i=0: perp azalır, i=1: perp artar. Çizgiden uzaklaşan tarafı tercih et.
+                const leaves = (i === 1) === (th.perp >= 0);
+                let s = (free >= 50 ? free / 100 : -3) - diff * 0.9 + (leaves ? 0.8 : 0);
+                if (s > bestS) { bestS = s; bestH = h; }
+            }
+            aiSteer(c, bestH, 0.9);
+            if (c.move && aiRayFree(bx, by, tank2.angle, 40) < 20) c.move = false;
+        }
+
+        // Görüş hattı varken en iyi hareket yönünü seç (strafe / mesafe ayarı)
+        function aiPickManeuver(bx, by, px, py) {
+            const toP = Math.atan2(py - by, px - bx);
+            let best = null, bs = -1e9;
+            for (let k = -3; k <= 4; k++) {
+                const h = toP + k * Math.PI / 4;
+                const free = aiRayFree(bx, by, h, 140);
+                if (free < 60) continue;
+                const nx = bx + Math.cos(h) * 80, ny = by + Math.sin(h) * 80;
+                const nd = Math.hypot(px - nx, py - ny);
+                let s = 0;
+                s -= Math.max(0, 200 - nd, nd - 420) / 80;                 // ideal mesafe 200-420
+                s += aiLineClear(nx, ny, px, py, 3) ? 0.8 : -0.3;          // görüşü koru
+                s += Math.abs(Math.sin(h - toP)) * 0.7;                    // namlu hattına paralel koşma
+                s -= Math.abs(aiNorm(h - tank2.angle)) / Math.PI * 1.2;    // dönüş maliyeti
+                s += (Math.sin(h - toP) * ai.orbitDir > 0) ? 0.4 : 0;      // aynı yönde dönmeye devam
+                s += free / 140 * 0.5 + Math.random() * 0.5;
+                if (s > bs) { bs = s; best = h; }
+            }
+            return best;
+        }
+
+        function aiTryShoot(c, angleNow, bx, by, los) {
+            if (!los) return;
+            const now = Date.now();
+            if (now - tank2.lastShot <= tank2.shootCooldown || now < ai.nextShotAt) return;
+            const A = aiAimPoint(bx, by);
+            const ax = A.x - bx, ay = A.y - by;
+            const cs = Math.cos(angleNow), sn = Math.sin(angleNow);
+            const along = ax * cs + ay * sn;
+            const perp = Math.abs(ax * sn - ay * cs);
+            if (along > 20 && perp < 7 && aiLineClear(bx, by, bx + cs * along, by + sn * along, 3)) {
+                c.shoot = true;
+                ai.nextShotAt = now + tank2.shootCooldown + AI_FIRE_DELAY_MIN + Math.random() * AI_FIRE_DELAY_RANGE;
+                ai.aimOff = (Math.random() * 2 - 1) * AI_AIM_ERROR;
+                // Ateş ettikten sonra çoğu zaman yer değiştir (karşı ateşe hedef olma)
+                if (Math.random() < 0.7) {
+                    ai.mode = 'MANEUVER';
+                    ai.modeUntil = ai.t + 30 + Math.random() * 40;
+                    ai.heading = null;
+                    if (Math.random() < 0.35) ai.orbitDir *= -1;
+                }
+            }
+        }
+
+        function computeAI() {
+            const c = { move: false, shoot: false, turn: 0 };
+            if (gameState !== 'PLAYING') return c;
+            ai.t++;
+            tank2.angle = aiNorm(tank2.angle);
+
+            const bx = tank2.x + tank2.w / 2, by = tank2.y + tank2.h / 2;
+            const px = tank1.x + tank1.w / 2, py = tank1.y + tank1.h / 2;
+            const dist = Math.hypot(px - bx, py - by);
+
+            // Oyuncu hızını tahmin et
+            if (ai.px !== null) {
+                ai.vx = ai.vx * 0.6 + (px - ai.px) * 0.4;
+                ai.vy = ai.vy * 0.6 + (py - ai.py) * 0.4;
+            }
+            ai.px = px; ai.py = py;
+
+            const los = aiLineClear(bx, by, px, py, 3);
+
+            // Sıkışma kontrolü
+            if (ai.t % 25 === 0) {
+                if (ai.moveReq >= 15 && Math.hypot(bx - ai.chkX, by - ai.chkY) < 8) {
+                    ai.escapeHeading = tank2.angle + (Math.random() < 0.5 ? 1 : -1) * Math.PI * (0.5 + Math.random() * 0.5);
+                    ai.escapeUntil = ai.t + 35;
+                    ai.nextPath = 0;
+                }
+                ai.chkX = bx; ai.chkY = by; ai.moveReq = 0;
+            }
+
+            const threat = aiFindThreat(bx, by);
+
+            if (threat) {
+                aiDodge(c, threat, bx, by);
+            } else if (ai.escapeUntil > ai.t) {
+                aiSteer(c, ai.escapeHeading, 0.25);
+                if (c.move && aiRayFree(bx, by, tank2.angle, 40) < 20) c.move = false;
+            } else if (!los) {
+                // --- AV: oyuncuyu görebileceği bir noktaya yol bul ---
+                ai.mode = 'HUNT';
+                if (ai.t >= ai.nextPath || !ai.waypoint) {
+                    ai.waypoint = aiPlanPath(bx, by, px, py);
+                    ai.nextPath = ai.t + 8;
+                }
+                if (ai.waypoint) {
+                    const wd = Math.atan2(ai.waypoint.y - by, ai.waypoint.x - bx);
+                    aiSteer(c, wd, 0.22);
+                } else {
+                    c.turn = tank2.rotSpeed; // yol yoksa dön, bir şey bul
+                }
+            } else {
+                if (ai.mode === 'HUNT') {   // yeni görüş kazandı: nişana geç
+                    ai.mode = 'AIM';
+                    ai.modeUntil = ai.t + 45 + Math.random() * 45;
+                    ai.waypoint = null;
+                }
+
+                if (ai.mode === 'MANEUVER' && ai.t < ai.modeUntil) {
+                    if (ai.heading === null || aiRayFree(bx, by, ai.heading, 60) < 35) {
+                        ai.heading = aiPickManeuver(bx, by, px, py);
+                    }
+                    if (ai.heading !== null) {
+                        aiSteer(c, ai.heading, 0.22);
+                        if (c.move && aiRayFree(bx, by, tank2.angle, 40) < 20) { c.move = false; ai.heading = null; }
+                    } else {
+                        c.turn = tank2.rotSpeed;
+                    }
+                } else {
+                    if (ai.mode === 'MANEUVER') {
+                        ai.mode = 'AIM';
+                        ai.modeUntil = ai.t + 45 + Math.random() * 45;
+                    }
+                    // --- NİŞAN: durup önden nişan al ---
+                    const A = aiAimPoint(bx, by);
+                    const want = Math.atan2(A.y - by, A.x - bx);
+                    const diff = aiNorm(want - tank2.angle);
+                    c.turn = Math.max(-tank2.rotSpeed * AI_TURN_SPEED, Math.min(tank2.rotSpeed * AI_TURN_SPEED, diff));
+                    c.move = false;
+                    if (ai.t > ai.modeUntil) {   // çok bekledi, yer değiştir
+                        ai.mode = 'MANEUVER';
+                        ai.modeUntil = ai.t + 30 + Math.random() * 40;
+                        ai.heading = null;
+                    }
+                }
+            }
+
+            // Fırsat ateşi: hangi durumda olursa olsun namlu hedefteyse ateş et
+            const angleNow = c.move ? tank2.angle : tank2.angle + c.turn;
+            aiTryShoot(c, angleNow, bx, by, los);
+
+            if (c.move) ai.moveReq++;
+            return c;
+        }
+
+        function update() {
+            if (gameState === 'ROUND_END') {
+                updateEffects();
+                if (--roundEndTimer <= 0) { resetTanks(); gameState = 'PLAYING'; }
+                return;
+            }
+            if (gameState === 'GAME_OVER') { updateEffects(); return; }
+            if (gameState !== 'PLAYING') return;
+
+            // PLAYER 1 LOGIC
+            const p1MovePressed = keys['w'];
+
+            if (p1MovePressed) {
+                tank1.isMoving = true;
+
+                let dx = Math.cos(tank1.angle) * tank1.moveSpeed;
+                let dy = Math.sin(tank1.angle) * tank1.moveSpeed;
+
+                tank1.x += dx;
+                if (tank1.x < 10) tank1.x = 10;
+                if (tank1.x + tank1.w > canvas.width - 10) tank1.x = canvas.width - 10 - tank1.w;
+                if (obstacles.some(o => checkRectCollision(tank1, o)) || checkRectCollision(tank1, tank2)) tank1.x -= dx;
+
+                tank1.y += dy;
+                if (tank1.y < 10) tank1.y = 10;
+                if (tank1.y + tank1.h > canvas.height - 10) tank1.y = canvas.height - 10 - tank1.h;
+                if (obstacles.some(o => checkRectCollision(tank1, o)) || checkRectCollision(tank1, tank2)) tank1.y -= dy;
+
+                if (Math.random() < 0.6) {
+                    trackMarks.push({
+                        x: tank1.x + tank1.w / 2 - Math.cos(tank1.angle) * 10,
+                        y: tank1.y + tank1.h / 2 - Math.sin(tank1.angle) * 10,
+                        angle: tank1.angle,
+                        alpha: 0.35,
+                        color: '#0f1f0f'
+                    });
+                    if (trackMarks.length > 200) trackMarks.shift();
+                }
+            } else {
+                tank1.isMoving = false;
+                tank1.angle += tank1.rotSpeed;
+            }
+
+            // P1 Shooting
+            if (keys['s'] && Date.now() - tank1.lastShot > tank1.shootCooldown) {
+                tank1.lastShot = Date.now();
+                const tipX = tank1.x + tank1.w / 2 + Math.cos(tank1.angle) * tank1.barrelLength;
+                const tipY = tank1.y + tank1.h / 2 + Math.sin(tank1.angle) * tank1.barrelLength;
+                
+                bullets.push({
+                    x: tipX,
+                    y: tipY,
+                    vx: Math.cos(tank1.angle) * 9.5,
+                    vy: Math.sin(tank1.angle) * 9.5,
+                    radius: 4,
+                    color: '#38bdf8',
+                    owner: 1
+                });
+                spawnMuzzleEffect(tipX, tipY, tank1.angle);
+            }
+
+            // PLAYER 2 LOGIC (insan ya da bot - ikisi de AYNI fizik kurallarını kullanır)
+            let p2Move, p2Shoot, p2Turn = tank2.rotSpeed;
+            if (gameMode === 'AI') {
+                const ctl = computeAI();
+                p2Move = ctl.move;
+                p2Shoot = ctl.shoot;
+                p2Turn = ctl.turn;
+            } else {
+                p2Move = !!keys['arrowup'];
+                p2Shoot = !!keys['arrowdown'];
+            }
+
+            if (p2Move) {
+                tank2.isMoving = true;
+
+                let dx = Math.cos(tank2.angle) * tank2.moveSpeed;
+                let dy = Math.sin(tank2.angle) * tank2.moveSpeed;
+
+                tank2.x += dx;
+                if (tank2.x < 10) tank2.x = 10;
+                if (tank2.x + tank2.w > canvas.width - 10) tank2.x = canvas.width - 10 - tank2.w;
+                if (obstacles.some(o => checkRectCollision(tank2, o)) || checkRectCollision(tank2, tank1)) tank2.x -= dx;
+
+                tank2.y += dy;
+                if (tank2.y < 10) tank2.y = 10;
+                if (tank2.y + tank2.h > canvas.height - 10) tank2.y = canvas.height - 10 - tank2.h;
+                if (obstacles.some(o => checkRectCollision(tank2, o)) || checkRectCollision(tank2, tank1)) tank2.y -= dy;
+
+                if (Math.random() < 0.6) {
+                    trackMarks.push({
+                        x: tank2.x + tank2.w / 2 - Math.cos(tank2.angle) * 10,
+                        y: tank2.y + tank2.h / 2 - Math.sin(tank2.angle) * 10,
+                        angle: tank2.angle,
+                        alpha: 0.35,
+                        color: '#0f1f0f'
+                    });
+                    if (trackMarks.length > 200) trackMarks.shift();
+                }
+            } else {
+                tank2.isMoving = false;
+                tank2.angle += p2Turn;
+            }
+
+            // P2 Shooting
+            if (p2Shoot && Date.now() - tank2.lastShot > tank2.shootCooldown) {
+                tank2.lastShot = Date.now();
+                const tipX = tank2.x + tank2.w / 2 + Math.cos(tank2.angle) * tank2.barrelLength;
+                const tipY = tank2.y + tank2.h / 2 + Math.sin(tank2.angle) * tank2.barrelLength;
+
+                bullets.push({
+                    x: tipX,
+                    y: tipY,
+                    vx: Math.cos(tank2.angle) * 9.5,
+                    vy: Math.sin(tank2.angle) * 9.5,
+                    radius: 4,
+                    color: '#fb7185',
+                    owner: 2
+                });
+                spawnMuzzleEffect(tipX, tipY, tank2.angle);
+            }
+
+            // BULLETS UPDATE & COLLISION DETECTION
+            let hit1 = false, hit2 = false;
+            for (let i = bullets.length - 1; i >= 0; i--) {
+                let b = bullets[i];
+                b.x += b.vx;
+                b.y += b.vy;
+
+                let hitObstacle = false;
+
+                if (b.x < 0 || b.x > canvas.width || b.y < 0 || b.y > canvas.height) {
+                    hitObstacle = true;
+                }
+
+                if (!hitObstacle) {
+                    for (let obs of obstacles) {
+                        if (b.x > obs.x && b.x < obs.x + obs.w && b.y > obs.y && b.y < obs.y + obs.h) {
+                            hitObstacle = true;
+                            break;
+                        }
+                    }
+                }
+
+                if (hitObstacle) {
+                    spawnExplosion(b.x, b.y, '#f59e0b');
+                    bullets.splice(i, 1);
+                    continue;
+                }
+
+                const bulletBox = { x: b.x - b.radius, y: b.y - b.radius, w: b.radius * 2, h: b.radius * 2 };
+
+                // Hit Tank 1 (From P2) - 1-HIT KO
+                if (b.owner === 2 && checkRectCollision(bulletBox, tank1)) {
+                    spawnExplosion(tank1.x + tank1.w / 2, tank1.y + tank1.h / 2, tank1.color);
+                    bullets.splice(i, 1);
+                    hit1 = true;
+                    continue;
+                }
+
+                // Hit Tank 2 (From P1) - 1-HIT KO
+                if (b.owner === 1 && checkRectCollision(bulletBox, tank2)) {
+                    spawnExplosion(tank2.x + tank2.w / 2, tank2.y + tank2.h / 2, tank2.color);
+                    bullets.splice(i, 1);
+                    hit2 = true;
+                    continue;
+                }
+            }
+
+            // Aynı karede iki tank da vurulduysa tur berabere biter
+            if (hit1 || hit2) handleRoundEnd(hit1, hit2);
+
+            updateEffects();
+        }
+
+        function updateEffects() {
+            for (let i = muzzleFlashes.length - 1; i >= 0; i--) {
+                let mf = muzzleFlashes[i];
+                mf.life -= 0.15;
+                if (mf.life <= 0) muzzleFlashes.splice(i, 1);
+            }
+
+            for (let i = particles.length - 1; i >= 0; i--) {
+                let p = particles[i];
+                p.x += p.vx;
+                p.y += p.vy;
+                p.alpha -= p.decay;
+                if (p.alpha <= 0) particles.splice(i, 1);
+            }
+
+            // Palet izleri zamanla solar
+            for (let i = trackMarks.length - 1; i >= 0; i--) {
+                trackMarks[i].alpha -= 0.0015;
+                if (trackMarks[i].alpha <= 0) trackMarks.splice(i, 1);
+            }
+        }
+
+        function handleRoundEnd(hit1, hit2) {
+            bullets = [];
+            if (hit1) tank1.dead = true;
+            if (hit2) tank2.dead = true;
+
+            let winner = 0;
+            if (hit1 && !hit2) { p2Score++; winner = 2; }
+            else if (hit2 && !hit1) { p1Score++; winner = 1; }
+            updateScoreDisplay();
+
+            const p2Name = gameMode === 'AI' ? 'YAPAY ZEKA' : 'KIRMIZI TANK';
+            if (p1Score >= WINNING_SCORE || p2Score >= WINNING_SCORE) {
+                gameState = 'GAME_OVER';
+                overlayTitle.textContent = winner === 1 ? 'MAVİ TANK KAZANDI! 🎉' : `${p2Name} KAZANDI! 🎉`;
+                overlayDesc.textContent = `Toplam Skor: ${p1Score} - ${p2Score}`;
+                startBtn.textContent = 'YENİDEN OYNA';
+                // Patlamayı görebilmek için ekranı kısa süre sonra göster
+                setTimeout(() => {
+                    if (gameState === 'GAME_OVER') overlay.classList.remove('opacity-0', 'pointer-events-none');
+                }, 900);
+            } else {
+                // Kısa bir an patlamayı göster, sonra yeni tur
+                gameState = 'ROUND_END';
+                roundEndTimer = 75;
+            }
+        }
+
+        function drawForestFloor() {
+            ctx.fillStyle = '#172e17';
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+            ctx.fillStyle = '#122612';
+            for (let x = 0; x < canvas.width; x += 40) {
+                for (let y = 0; y < canvas.height; y += 40) {
+                    if ((x + y) % 80 === 0) {
+                        ctx.fillRect(x, y, 20, 20);
+                    }
+                }
+            }
+
+            ctx.strokeStyle = '#225422';
+            ctx.lineWidth = 2;
+            for (let i = 0; i < 120; i++) {
+                let gx = (i * 97) % canvas.width;
+                let gy = (i * 53) % canvas.height;
+                ctx.beginPath();
+                ctx.moveTo(gx, gy);
+                ctx.lineTo(gx - 3, gy - 6);
+                ctx.moveTo(gx, gy);
+                ctx.lineTo(gx + 3, gy - 7);
+                ctx.stroke();
+            }
+        }
+
+        function drawTrackMarks() {
+            for (let tm of trackMarks) {
+                ctx.save();
+                ctx.globalAlpha = tm.alpha * 0.6;
+                ctx.translate(tm.x, tm.y);
+                ctx.rotate(tm.angle);
+                ctx.fillStyle = '#0a140a';
+                ctx.fillRect(-6, -10, 4, 20);
+                ctx.fillRect(2, -10, 4, 20);
+                ctx.restore();
+            }
+        }
+
+        function drawObstacles() {
+            for (let obs of obstacles) {
+                if (obs.type === 'stone') {
+                    ctx.fillStyle = 'rgba(0,0,0,0.4)';
+                    ctx.fillRect(obs.x + 4, obs.y + 4, obs.w, obs.h);
+
+                    ctx.fillStyle = '#475569';
+                    ctx.beginPath();
+                    ctx.roundRect(obs.x, obs.y, obs.w, obs.h, obs.r);
+                    ctx.fill();
+
+                    ctx.fillStyle = '#334155';
+                    ctx.fillRect(obs.x + 4, obs.y + 4, obs.w - 8, obs.h - 8);
+                    
+                    ctx.fillStyle = '#15803d';
+                    ctx.fillRect(obs.x + 2, obs.y + 2, 10, 10);
+                } else if (obs.type === 'wood') {
+                    ctx.fillStyle = 'rgba(0,0,0,0.4)';
+                    ctx.fillRect(obs.x + 3, obs.y + 3, obs.w, obs.h);
+
+                    ctx.fillStyle = '#78350f';
+                    ctx.beginPath();
+                    ctx.roundRect(obs.x, obs.y, obs.w, obs.h, obs.r);
+                    ctx.fill();
+
+                    ctx.fillStyle = '#92400e';
+                    ctx.fillRect(obs.x + 4, obs.y + 6, obs.w - 8, obs.h - 12);
+                }
+            }
+        }
+
+        function drawTank(tank) {
+            ctx.save();
+            ctx.translate(tank.x + tank.w / 2, tank.y + tank.h / 2);
+            ctx.rotate(tank.angle);
+
+            ctx.fillStyle = 'rgba(0,0,0,0.35)';
+            ctx.fillRect(-tank.w / 2 + 3, -tank.h / 2 + 3, tank.w, tank.h);
+
+            ctx.fillStyle = '#0f172a';
+            ctx.fillRect(-tank.w / 2 - 2, -tank.h / 2 - 3, tank.w + 4, 7);
+            ctx.fillRect(-tank.w / 2 - 2, tank.h / 2 - 4, tank.w + 4, 7);
+
+            ctx.fillStyle = tank.color;
+            ctx.beginPath();
+            ctx.roundRect(-tank.w / 2 + 3, -tank.h / 2 + 3, tank.w - 6, tank.h - 6, 4);
+            ctx.fill();
+
+            ctx.fillStyle = tank.accentColor;
+            ctx.fillRect(-8, -10, 12, 20);
+
+            ctx.fillStyle = '#cbd5e1';
+            ctx.fillRect(0, -3.5, tank.barrelLength, 7);
+            ctx.fillStyle = '#475569';
+            ctx.fillRect(tank.barrelLength - 4, -4.5, 4, 9);
+
+            ctx.beginPath();
+            ctx.arc(0, 0, 9, 0, Math.PI * 2);
+            ctx.fillStyle = '#0f172a';
+            ctx.fill();
+            ctx.lineWidth = 2.5;
+            ctx.strokeStyle = tank.color;
+            ctx.stroke();
+
+            ctx.restore();
+        }
+
+        function drawTreesCanopy() {
+            for (let t of trees) {
+                ctx.fillStyle = 'rgba(0, 0, 0, 0.35)';
+                ctx.beginPath();
+                ctx.arc(t.x + 8, t.y + 8, t.radius, 0, Math.PI * 2);
+                ctx.fill();
+
+                ctx.fillStyle = '#14532d';
+                ctx.beginPath();
+                ctx.arc(t.x, t.y, t.radius, 0, Math.PI * 2);
+                ctx.fill();
+
+                ctx.fillStyle = '#166534';
+                ctx.beginPath();
+                ctx.arc(t.x - 3, t.y - 3, t.radius * 0.75, 0, Math.PI * 2);
+                ctx.fill();
+
+                ctx.fillStyle = '#22c55e';
+                ctx.beginPath();
+                ctx.arc(t.x - 6, t.y - 6, t.radius * 0.45, 0, Math.PI * 2);
+                ctx.fill();
+            }
+        }
+
+        function draw() {
+            drawForestFloor();
+            drawTrackMarks();
+            drawObstacles();
+
+            if (tank1 && tank2) {
+                if (!tank1.dead) drawTank(tank1);
+                if (!tank2.dead) drawTank(tank2);
+            }
+
+            for (let mf of muzzleFlashes) {
+                ctx.save();
+                ctx.translate(mf.x, mf.y);
+                ctx.rotate(mf.angle);
+                ctx.beginPath();
+                ctx.arc(6, 0, mf.size * mf.life, 0, Math.PI * 2);
+                ctx.fillStyle = '#f97316';
+                ctx.shadowColor = '#fbbf24';
+                ctx.shadowBlur = 12;
+                ctx.fill();
+                ctx.restore();
+            }
+
+            for (let b of bullets) {
+                ctx.beginPath();
+                ctx.arc(b.x, b.y, b.radius, 0, Math.PI * 2);
+                ctx.fillStyle = b.color;
+                ctx.shadowColor = b.color;
+                ctx.shadowBlur = 8;
+                ctx.fill();
+                ctx.shadowBlur = 0;
+            }
+
+            for (let p of particles) {
+                ctx.save();
+                ctx.globalAlpha = p.alpha;
+                ctx.beginPath();
+                ctx.arc(p.x, p.y, p.radius, 0, Math.PI * 2);
+                ctx.fillStyle = p.color;
+                ctx.fill();
+                ctx.restore();
+            }
+
+            drawTreesCanopy();
+        }
+
+        // Sabit adımlı döngü: oyun her ekranda (60/144 Hz) aynı hızda çalışır
+        const STEP = 1000 / 60;
+        let lastTime = 0;
+        let acc = 0;
+
+        function drawPausedOverlay() {
+            ctx.save();
+            ctx.fillStyle = 'rgba(2, 6, 4, 0.65)';
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+            ctx.fillStyle = '#e2e8f0';
+            ctx.textAlign = 'center';
+            ctx.font = 'bold 44px monospace';
+            ctx.fillText('DURAKLATILDI', canvas.width / 2, canvas.height / 2 - 6);
+            ctx.font = '18px monospace';
+            ctx.fillStyle = '#94a3b8';
+            ctx.fillText('Devam etmek için P / Esc tuşuna bas veya tıkla', canvas.width / 2, canvas.height / 2 + 34);
+            ctx.restore();
+        }
+
+        canvas.addEventListener('click', () => { if (paused) paused = false; });
+
+        function gameLoop(ts) {
+            if (!lastTime) lastTime = ts || 0;
+            const dt = Math.min((ts || lastTime) - lastTime, 100);
+            lastTime = ts || lastTime;
+
+            if (!paused) {
+                acc += dt;
+                while (acc >= STEP) { update(); acc -= STEP; }
+            } else {
+                acc = 0;
+            }
+            draw();
+            if (paused) drawPausedOverlay();
+            requestAnimationFrame(gameLoop);
+        }
+
+        buildArena();
+        resetTanks();
+        draw();
+        requestAnimationFrame(gameLoop);
+
+    </script>
+</body>
+</html>

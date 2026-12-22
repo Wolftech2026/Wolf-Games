@@ -1,0 +1,206 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
+<title>Langırt Makinesi</title>
+<meta name="description" content="Klasik pinball: yayı ger, topu fırlat, paletlerle düşürme! Tamponlar, sapanlar, ışıklı şeritler ve çarpanlarla rekor puanı kır. 3 top hakkın var.">
+<meta name="kumbara-tur" content="Arcade">
+<meta name="kumbara-boyut" content="m">
+<style>
+  html,body{margin:0;height:100%;overflow:hidden;font-family:"Segoe UI",system-ui,sans-serif;user-select:none;-webkit-user-select:none;touch-action:none}
+  body{display:flex;align-items:center;justify-content:center;background:radial-gradient(circle at 50% 25%,#5a2a9a,#0d0620)}
+  canvas{display:block;border-radius:18px;box-shadow:0 20px 50px rgba(0,0,0,.6);margin-top:34px}
+</style>
+<script>window.WG_ESC="addEventListener('keydown',function(e){if(e.code==='Escape'||e.key==='Escape'){try{parent.postMessage('wg-exit','*')}catch(_){}}},true);";addEventListener('keydown',function(e){if(e.code==='Escape'||e.key==='Escape'){try{parent.postMessage('wg-exit','*')}catch(_){}}},true);</script></head>
+<body>
+<canvas id="c"></canvas>
+<script>
+(() => {
+"use strict";
+const W = 520, H = 840, BR = 10, G = 900;
+const cv = document.getElementById("c"), ctx = cv.getContext("2d");
+let K = 1, DPR = 1;
+function fit() {
+  DPR = Math.min(2, devicePixelRatio || 1);
+  K = Math.min((innerWidth - 16) / W, (innerHeight - 50) / H);
+  cv.width = W * K * DPR; cv.height = H * K * DPR; cv.style.width = W * K + "px"; cv.style.height = H * K + "px";
+}
+addEventListener("resize", fit); fit();
+let AC = null;
+function beep(f, d, type = "square", v = 0.04, slide = 0) {
+  if (!AC) return;
+  try { const o = AC.createOscillator(), g = AC.createGain(), t = AC.currentTime; o.type = type; o.frequency.setValueAtTime(f, t);
+    if (slide) o.frequency.exponentialRampToValueAtTime(Math.max(40, f + slide), t + d);
+    g.gain.setValueAtTime(v, t); g.gain.exponentialRampToValueAtTime(0.0001, t + d); o.connect(g); g.connect(AC.destination); o.start(t); o.stop(t + d); } catch (e) {}
+}
+// masa geometrisi
+const segs = [];
+function wall(x1, y1, x2, y2, kind = "wall", extra = {}) { segs.push({ x1, y1, x2, y2, kind, ...extra }); }
+function arc(cx, cy, r, a0, a1, n, kind = "wall") { let px = cx + Math.cos(a0) * r, py = cy + Math.sin(a0) * r; for (let i = 1; i <= n; i++) { const a = a0 + (a1 - a0) * i / n, x = cx + Math.cos(a) * r, y = cy + Math.sin(a) * r; wall(px, py, x, y, kind); px = x; py = y; } }
+// dış duvarlar
+wall(24, 250, 24, 640); arc(250, 250, 226, Math.PI, Math.PI * 2, 24); wall(476, 250, 476, 820); // sağ dış (fırlatma şeridi dahil)
+wall(444, 300, 444, 820); // fırlatma şeridi iç duvarı
+wall(24, 640, 150, 732); wall(444, 640, 318, 732); // alt eğimler (paletlere)
+// iç kılavuzlar (inlane)
+
+// sapanlar
+const slings = [{ a: [86, 560], b: [86, 630], c: [128, 662] }, { a: [382, 560], b: [382, 630], c: [340, 662] }];
+for (const s of slings) { wall(s.a[0], s.a[1], s.b[0], s.b[1]); wall(s.b[0], s.b[1], s.c[0], s.c[1]); wall(s.a[0], s.a[1], s.c[0], s.c[1], "sling"); }
+// üst şerit ayırıcıları
+for (const x of [150, 210, 270, 330]) wall(x, 110, x, 150);
+// sağ üst tek yönlü kapı (fırlatma şeridinden sola)
+const bumpers = [{ x: 180, y: 250, r: 28, lit: 0 }, { x: 300, y: 240, r: 28, lit: 0 }, { x: 240, y: 330, r: 28, lit: 0 }];
+const lanes = [{ x: 180, lit: false, f: 0 }, { x: 240, lit: false, f: 0 }, { x: 300, lit: false, f: 0 }];
+const targets = [{ x1: 30, y1: 380, x2: 30, y2: 420, hit: false }, { x1: 30, y1: 430, x2: 30, y2: 470, hit: false }, { x1: 438, y1: 380, x2: 438, y2: 420, hit: false }, { x1: 438, y1: 430, x2: 438, y2: 470, hit: false }];
+for (const t of targets) { wall(t.x1, t.y1, t.x2, t.y2, "target", { ref: t }); }
+const spinner = { x: 110, y: 300, r: 0, v: 0 };
+// paletler
+const FL = [{ px: 150, py: 734, len: 76, rest: 0.52, up: -0.48, a: 0.52, w: 0, side: 1, on: false }, { px: 318, py: 734, len: 76, rest: Math.PI - 0.52, up: Math.PI + 0.48, a: Math.PI - 0.52, w: 0, side: -1, on: false }];
+let ball = null, balls = 3, score = 0, best = 0, mult = 1, plunger = 0, charging = false, state = "menu", t = 0, msg = "", msgT = 0, parts = [], saveT = 0, bonusTgt = 0, inLane = true, keys = {};
+try { best = +localStorage.getItem("langirt_best") || 0; } catch (e) {}
+function newBall() { ball = { x: 460, y: 790, vx: 0, vy: 0 }; inLane = true; plunger = 0; saveT = 6; }
+function start() {
+  try { AC = AC || new (window.AudioContext || window.webkitAudioContext)(); AC.resume && AC.resume(); } catch (e) {}
+  score = 0; balls = 3; mult = 1; lanes.forEach(l => l.lit = false); targets.forEach(t => t.hit = false); state = "play"; newBall(); say("Topu fırlat: BOŞLUK ya da sağ alttaki yaya bas");
+}
+function say(s) { msg = s; msgT = 2.2; }
+function add(p, x, y) { const v = p * mult; score += v; if (x !== undefined) parts.push({ x, y, s: "+" + v, t: 0, txt: true }); }
+function flipperSeg(f) { return { x1: f.px, y1: f.py, x2: f.px + Math.cos(f.a) * f.len, y2: f.py + Math.sin(f.a) * f.len }; }
+function collideSeg(x1, y1, x2, y2, rad, rest, vxs = 0, vys = 0) {
+  const ex = x2 - x1, ey = y2 - y1, l2 = ex * ex + ey * ey; let k = ((ball.x - x1) * ex + (ball.y - y1) * ey) / l2; k = Math.max(0, Math.min(1, k));
+  const px = x1 + ex * k, py = y1 + ey * k, dx = ball.x - px, dy = ball.y - py, d = Math.hypot(dx, dy), m = BR + rad;
+  if (d >= m || d === 0) return null;
+  const nx = dx / d, ny = dy / d; ball.x = px + nx * m; ball.y = py + ny * m;
+  const rvx = ball.vx - vxs, rvy = ball.vy - vys, dot = rvx * nx + rvy * ny;
+  if (dot < 0) { ball.vx -= (1 + rest) * dot * nx; ball.vy -= (1 + rest) * dot * ny; }
+  return { nx, ny, dot, k };
+}
+function step(dt) {
+  // paletler
+  for (const f of FL) { const target = f.on ? f.up : f.rest, prev = f.a, sp = 22; if (f.side > 0) f.a = f.on ? Math.max(target, f.a - sp * dt) : Math.min(target, f.a + sp * 0.6 * dt); else f.a = f.on ? Math.min(target, f.a + sp * dt) : Math.max(target, f.a - sp * 0.6 * dt); f.w = (f.a - prev) / dt; }
+  if (!ball) return;
+  ball.vy += G * dt; ball.x += ball.vx * dt; ball.y += ball.vy * dt;
+  const sp = Math.hypot(ball.vx, ball.vy); if (sp > 1500) { ball.vx *= 1500 / sp; ball.vy *= 1500 / sp; }
+  // fırlatma şeridinden çıkış: şerit üstünde tek yön
+  if (inLane && ball.y < 300) inLane = false;
+  if (!inLane && ball.x > 444 && ball.y > 300) { /* şeride geri düşmesin */ ball.x = 432; ball.vx = -Math.abs(ball.vx) - 40; }
+  if (inLane) { ball.x = Math.max(444 + BR, Math.min(476 - BR, ball.x)); if (ball.y > 790) { ball.y = 790; ball.vy = Math.min(0, ball.vy); } }
+  for (const s of segs) {
+    if (inLane && s.x1 < 440 && s.x2 < 440) continue;
+    const r = collideSeg(s.x1, s.y1, s.x2, s.y2, 2, s.kind === "sling" ? 0.4 : 0.45);
+    if (!r) continue;
+    if (s.kind === "sling" && r.dot < -60) { ball.vx += r.nx * 520; ball.vy += r.ny * 520; add(20); beep(300, 0.06, "square", 0.05, 200); s.flash = 0.15; }
+    else if (s.kind === "target" && !s.ref.hit && r.dot < -80) { s.ref.hit = true; add(250, ball.x, ball.y); beep(1100, 0.08); if (targets.every(t => t.hit)) { add(2000); say("HEDEFLER TAMAM! +2000"); targets.forEach(t => t.hit = false); [880, 1100, 1320].forEach((f, i) => setTimeout(() => beep(f, 0.1), i * 80)); } }
+    else if (r.dot < -150) beep(140, 0.03, "triangle", 0.03);
+  }
+  for (const b of bumpers) {
+    const dx = ball.x - b.x, dy = ball.y - b.y, d = Math.hypot(dx, dy), m = b.r + BR;
+    if (d < m) { const nx = dx / d, ny = dy / d; ball.x = b.x + nx * m; ball.y = b.y + ny * m; const dot = ball.vx * nx + ball.vy * ny; ball.vx -= dot * nx * 2; ball.vy -= dot * ny * 2; ball.vx += nx * 420; ball.vy += ny * 420; b.lit = 0.15; add(100, b.x, b.y - 30); beep(520 + Math.random() * 200, 0.06, "square", 0.05, 300); }
+  }
+  for (const f of FL) {
+    const s = flipperSeg(f);
+    // palet yüzeyinin hızı: w × r
+    const ex = s.x2 - s.x1, ey = s.y2 - s.y1, l2 = ex * ex + ey * ey; let k = ((ball.x - s.x1) * ex + (ball.y - s.y1) * ey) / l2; k = Math.max(0, Math.min(1, k));
+    const rx = ex * k, ry = ey * k, vxs = -f.w * ry, vys = f.w * rx;
+    const rad = 9 - k * 4;
+    const r = collideSeg(s.x1, s.y1, s.x2, s.y2, rad, 0.3, vxs, vys);
+    if (r && Math.abs(f.w) > 1 && r.dot < 0) beep(200, 0.03, "triangle", 0.03);
+  }
+  // spinner (sol üst geçit)
+  if (Math.abs(ball.x - spinner.x) < 18 && Math.abs(ball.y - spinner.y) < 10 && Math.abs(ball.vy) > 200) { spinner.v = Math.min(60, Math.abs(ball.vy) / 20); }
+  // üst şeritler
+  if (ball.y < 150 && ball.y > 110) for (const l of lanes) if (Math.abs(ball.x - l.x) < 22 && !l.lit && ball.vy > 0) { l.lit = true; l.f = 0.3; add(500, l.x, 120); beep(990, 0.1, "triangle", 0.05); if (lanes.every(q => q.lit)) { mult = Math.min(5, mult + 1); say("ÇARPAN x" + mult + "!"); lanes.forEach(q => q.lit = false); [660, 880, 1100, 1320].forEach((f, i) => setTimeout(() => beep(f, 0.12, "triangle", 0.05), i * 90)); } }
+  // kayıp
+  if (ball.y > H + 20) {
+    if (saveT > 0) { say("TOP KURTARILDI!"); newBall(); saveT = 0; beep(660, 0.2, "triangle", 0.05, 300); return; }
+    balls--; beep(200, 0.6, "sawtooth", 0.05, -150);
+    if (balls <= 0) { ball = null; state = "over"; if (score > best) { best = score; try { localStorage.setItem("langirt_best", best); } catch (e) {} } }
+    else { say(balls === 1 ? "SON TOP!" : balls + " TOP KALDI"); newBall(); }
+  }
+}
+function update(dt) {
+  t += dt; msgT = Math.max(0, msgT - dt);
+  for (const p of parts) { p.t += dt; p.y -= 40 * dt; } parts = parts.filter(p => p.t < 0.8);
+  for (const b of bumpers) b.lit = Math.max(0, b.lit - dt); for (const s of segs) if (s.flash) s.flash = Math.max(0, s.flash - dt); for (const l of lanes) l.f = Math.max(0, l.f - dt);
+  spinner.r += spinner.v * dt; if (spinner.v > 0) { spinner.v = Math.max(0, spinner.v - 25 * dt); if (Math.floor(spinner.r / Math.PI) !== Math.floor((spinner.r - spinner.v * dt) / Math.PI)) { add(30); beep(1500, 0.02, "square", 0.02); } }
+  if (state !== "play") return;
+  FL[0].on = !!(keys.ArrowLeft || keys.KeyZ || keys.ShiftLeft || touchL); FL[1].on = !!(keys.ArrowRight || keys.Slash || keys.KeyM || keys.ShiftRight || touchR);
+  if (ball && !ball.launched && inLane && ball.y >= 789) { if (charging) plunger = Math.min(1, plunger + dt * 1.2); }
+  if (saveT > 0 && ball && !inLane) saveT -= dt;
+  const n = 10; for (let i = 0; i < n; i++) step(dt / n);
+}
+function launch() { if (!ball || !inLane || ball.y < 780) return; ball.vy = -(900 + plunger * 900); plunger = 0; beep(180, 0.2, "sawtooth", 0.05, 300); }
+// çizim
+function rr(x, y, w, h, r) { ctx.beginPath(); if (ctx.roundRect) ctx.roundRect(x, y, w, h, r); else ctx.rect(x, y, w, h); }
+function text(s, x, y, size, fill = "#fff", align = "center") { ctx.font = `900 ${size}px Segoe UI, sans-serif`; ctx.textAlign = align; ctx.lineJoin = "round"; ctx.strokeStyle = "#140630"; ctx.lineWidth = size / 5; ctx.strokeText(s, x, y); ctx.fillStyle = fill; ctx.fillText(s, x, y); }
+function draw() {
+  ctx.setTransform(DPR * K, 0, 0, DPR * K, 0, 0);
+  ctx.fillStyle = "#140630"; ctx.fillRect(0, 0, W, H);
+  // oyun alanı
+  ctx.save(); ctx.beginPath(); ctx.moveTo(24, 640); ctx.lineTo(24, 250); ctx.arc(250, 250, 226, Math.PI, Math.PI * 2); ctx.lineTo(476, 820); ctx.lineTo(24, 820); ctx.closePath(); ctx.clip();
+  const g = ctx.createLinearGradient(0, 0, 0, H); g.addColorStop(0, "#3a1a7a"); g.addColorStop(1, "#1a0a40"); ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+  for (let i = 0; i < 40; i++) { ctx.fillStyle = `rgba(255,255,255,${0.04 + (i % 4) * 0.02})`; ctx.beginPath(); ctx.arc((i * 89) % 440 + 30, (i * 137) % 760 + 30, 1.5, 0, 6.29); ctx.fill(); }
+  // dekor: büyük yıldız
+  ctx.globalAlpha = 0.18; ctx.fillStyle = "#ffd23f"; ctx.beginPath(); for (let k = 0; k < 10; k++) { const r = k % 2 ? 40 : 90, a = -Math.PI / 2 + k * Math.PI / 5; ctx.lineTo(234 + Math.cos(a) * r, 470 + Math.sin(a) * r); } ctx.fill(); ctx.globalAlpha = 1;
+  text("x" + mult, 234, 482, 34, mult > 1 ? "#ffd23f" : "rgba(255,255,255,.35)");
+  ctx.restore();
+  // duvarlar
+  ctx.strokeStyle = "#c9b6ff"; ctx.lineWidth = 4; ctx.lineCap = "round";
+  for (const s of segs) { if (s.kind === "target") continue; ctx.strokeStyle = s.kind === "sling" ? (s.flash ? "#fff" : "#ff5a9a") : "#c9b6ff"; ctx.lineWidth = s.kind === "sling" ? 6 : 4; ctx.beginPath(); ctx.moveTo(s.x1, s.y1); ctx.lineTo(s.x2, s.y2); ctx.stroke(); }
+  for (const s of slings) { ctx.fillStyle = "rgba(255,90,154,.25)"; ctx.beginPath(); ctx.moveTo(...s.a); ctx.lineTo(...s.b); ctx.lineTo(...s.c); ctx.fill(); }
+  for (const tg of targets) { ctx.strokeStyle = tg.hit ? "#3ccf4e" : "#ffd23f"; ctx.lineWidth = 8; ctx.beginPath(); ctx.moveTo(tg.x1, tg.y1); ctx.lineTo(tg.x2, tg.y2); ctx.stroke(); }
+  // şeritler
+  for (const l of lanes) { ctx.fillStyle = l.lit ? "#ffd23f" : "rgba(255,210,63,.2)"; ctx.beginPath(); ctx.arc(l.x, 130, 9 + l.f * 20, 0, 6.29); ctx.fill(); }
+  ctx.fillStyle = "rgba(255,255,255,.6)"; ctx.font = "800 10px Segoe UI"; ctx.textAlign = "center"; ctx.fillText("ŞERİTLER: ÇARPAN", 240, 98);
+  // tamponlar
+  for (const b of bumpers) { ctx.fillStyle = "rgba(0,0,0,.35)"; ctx.beginPath(); ctx.arc(b.x + 3, b.y + 5, b.r, 0, 6.29); ctx.fill(); ctx.fillStyle = b.lit ? "#fff" : "#ff3b7a"; ctx.beginPath(); ctx.arc(b.x, b.y, b.r, 0, 6.29); ctx.fill(); ctx.fillStyle = b.lit ? "#ffd23f" : "#ffd23f"; ctx.beginPath(); ctx.arc(b.x, b.y, b.r * 0.6, 0, 6.29); ctx.fill(); ctx.fillStyle = "#3a1a7a"; ctx.font = "900 12px Segoe UI"; ctx.fillText("100", b.x, b.y + 4); }
+  // spinner
+  ctx.save(); ctx.translate(spinner.x, spinner.y); ctx.scale(1, Math.cos(spinner.r)); ctx.fillStyle = "#3ad6ff"; ctx.fillRect(-16, -5, 32, 10); ctx.restore(); ctx.strokeStyle = "#c9b6ff"; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(spinner.x - 20, spinner.y - 12); ctx.lineTo(spinner.x - 20, spinner.y + 12); ctx.moveTo(spinner.x + 20, spinner.y - 12); ctx.lineTo(spinner.x + 20, spinner.y + 12); ctx.stroke();
+  // paletler
+  for (const f of FL) { const s = flipperSeg(f); ctx.strokeStyle = "#ffd23f"; ctx.lineCap = "round"; ctx.lineWidth = 18; ctx.beginPath(); ctx.moveTo(s.x1, s.y1); ctx.lineTo(s.x2, s.y2); ctx.stroke(); ctx.strokeStyle = "#e11d2e"; ctx.lineWidth = 8; ctx.beginPath(); ctx.moveTo(s.x1, s.y1); ctx.lineTo(s.x2, s.y2); ctx.stroke(); ctx.fillStyle = "#fff"; ctx.beginPath(); ctx.arc(s.x1, s.y1, 4, 0, 6.29); ctx.fill(); }
+  // yay
+  const py = 800 + plunger * 30; ctx.fillStyle = "#888"; ctx.fillRect(452, py, 16, 840 - py); ctx.fillStyle = "#e11d2e"; rr(448, py - 4, 24, 10, 4); ctx.fill();
+  // top
+  if (ball) { const gr = ctx.createRadialGradient(ball.x - 3, ball.y - 3, 1, ball.x, ball.y, BR); gr.addColorStop(0, "#fff"); gr.addColorStop(1, "#8a93a8"); ctx.fillStyle = gr; ctx.beginPath(); ctx.arc(ball.x, ball.y, BR, 0, 6.29); ctx.fill(); }
+  if (saveT > 0 && state === "play" && ball && !inLane) { ctx.fillStyle = `rgba(60,207,78,${0.5 + Math.sin(t * 8) * 0.4})`; ctx.font = "900 12px Segoe UI"; ctx.textAlign = "center"; ctx.fillText("TOP KORUMASI", 234, 790); }
+  for (const p of parts) { ctx.globalAlpha = 1 - p.t / 0.8; text(p.s, p.x, p.y, 14, "#fff"); } ctx.globalAlpha = 1;
+  // üst panel
+  rr(10, 8, W - 20, 44, 12); ctx.fillStyle = "rgba(0,0,0,.5)"; ctx.fill();
+  text(String(score), 24, 42, 26, "#ffd23f", "left");
+  ctx.fillStyle = "#c9b6ff"; ctx.font = "800 12px Segoe UI"; ctx.textAlign = "right"; ctx.fillText("EN İYİ " + best, W - 24, 28);
+  for (let i = 0; i < balls; i++) { ctx.fillStyle = "#c9ccd8"; ctx.beginPath(); ctx.arc(W - 30 - i * 20, 40, 6, 0, 6.29); ctx.fill(); }
+  if (msgT > 0 && state === "play") { ctx.globalAlpha = Math.min(1, msgT * 3); rr(40, 548, 360, 30, 15); ctx.fillStyle = "rgba(0,0,0,.6)"; ctx.fill(); ctx.fillStyle = "#ffd23f"; ctx.font = "900 13px Segoe UI"; ctx.textAlign = "center"; ctx.fillText(msg, 220, 568); ctx.globalAlpha = 1; }
+  if (state === "play" && touchUsed) { ctx.fillStyle = "rgba(255,255,255,.08)"; ctx.fillRect(0, 760, W / 2 - 40, 80); ctx.fillRect(W / 2 - 40, 760, W / 2 - 50, 80); }
+  if (state === "menu" || state === "over") {
+    ctx.fillStyle = "rgba(20,6,48,.78)"; ctx.fillRect(0, 0, W, H);
+    if (state === "menu") { text("LANGIRT", W / 2, 230, 64, "#ffd23f"); text("MAKİNESİ", W / 2, 290, 46, "#fff"); ctx.fillStyle = "#e0d6ff"; ctx.font = "700 15px Segoe UI"; ctx.textAlign = "center"; ["Boşluk tuşunu basılı tut, bırakınca top fırlar.", "Sol / Sağ ok (ya da Z ve M): paletler.", "Telefonda ekranın sol ve sağ yarısına dokun;", "fırlatmak için sağ alttaki yaya basılı tut.", "Üç ışıklı şeridi yak: puan çarpanın artar!"].forEach((l, i) => ctx.fillText(l, W / 2, 340 + i * 26)); }
+    else { text("OYUN BİTTİ", W / 2, 260, 52, "#ffd23f"); text(String(score), W / 2, 330, 60, "#fff"); ctx.fillStyle = "#e0d6ff"; ctx.font = "800 16px Segoe UI"; ctx.textAlign = "center"; ctx.fillText("En iyi: " + best, W / 2, 370); }
+    rr(W / 2 - 110, 500, 220, 56, 28); ctx.fillStyle = "#ffd23f"; ctx.fill(); ctx.fillStyle = "#3a2400"; ctx.font = "900 20px Segoe UI"; ctx.textAlign = "center"; ctx.fillText(state === "menu" ? "BAŞLA" : "TEKRAR OYNA", W / 2, 535);
+  }
+}
+let last = performance.now();
+function loop(now) { const dt = Math.min(0.025, (now - last) / 1000); last = now; update(dt); draw(); requestAnimationFrame(loop); }
+requestAnimationFrame(loop);
+let touchL = false, touchR = false, touchUsed = false;
+addEventListener("keydown", e => {
+  if (["Space", "ArrowLeft", "ArrowRight", "ArrowDown"].includes(e.code)) e.preventDefault();
+  if (state !== "play") { if (e.code === "Space" || e.code === "Enter") start(); return; }
+  if (!keys[e.code]) { if (["ArrowLeft", "KeyZ", "ShiftLeft", "ArrowRight", "KeyM", "Slash", "ShiftRight"].includes(e.code)) beep(260, 0.04, "square", 0.03); }
+  keys[e.code] = true; if (e.code === "Space" || e.code === "ArrowDown") charging = true;
+});
+addEventListener("keyup", e => { keys[e.code] = false; if ((e.code === "Space" || e.code === "ArrowDown") && charging) { charging = false; launch(); } });
+function toG(e) { const r = cv.getBoundingClientRect(); return { x: (e.clientX - r.left) / r.width * W, y: (e.clientY - r.top) / r.height * H }; }
+const ptrs = {};
+function refresh() { touchL = touchR = false; let ch = false; for (const id in ptrs) { if (ptrs[id] === "L") touchL = true; if (ptrs[id] === "R") touchR = true; if (ptrs[id] === "P") ch = true; } if (charging && !ch && ptrs.__p) {} if (!ch && charging && !keys.Space) { charging = false; launch(); } if (ch) charging = true; }
+cv.addEventListener("pointerdown", e => {
+  const p = toG(e); if (state !== "play") { start(); return; }
+  if (e.pointerType !== "mouse") touchUsed = true;
+  ptrs[e.pointerId] = p.x > 440 && p.y > 700 && ball && inLane ? "P" : p.x < W / 2 ? "L" : "R"; refresh();
+  try { cv.setPointerCapture(e.pointerId); } catch (_) {}
+});
+const up = e => { delete ptrs[e.pointerId]; refresh(); }; cv.addEventListener("pointerup", up); cv.addEventListener("pointercancel", up);
+})();
+</script>
+</body>
+</html>

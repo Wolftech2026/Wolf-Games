@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="tr"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Dört Bağla</title>
+<style>
+:root{box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);color-scheme:dark;--bg:#0b1020;--fg:#e8eefc;--card:#16203a}
+html,body{height:100%;margin:0;background:var(--bg);color:var(--fg);font-family:system-ui,sans-serif}
+body{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;padding:8px}
+.bar{display:flex;gap:8px;align-items:center;flex-wrap:wrap;justify-content:center}
+select,button{font:inherit;background:var(--card);color:var(--fg);border:1px solid #2c3b66;border-radius:10px;padding:8px 12px;cursor:pointer}
+#st{font-weight:700;min-height:1.4em}
+canvas{width:100%;max-width:420px;max-height:calc(100dvh - 150px);aspect-ratio:420/430;touch-action:none;display:block}
+</style><script>window.WG_ESC="addEventListener('keydown',function(e){if(e.code==='Escape'||e.key==='Escape'){try{parent.postMessage('wg-exit','*')}catch(_){}}},true);";addEventListener('keydown',function(e){if(e.code==='Escape'||e.key==='Escape'){try{parent.postMessage('wg-exit','*')}catch(_){}}},true);</script></head><body>
+<div class="bar"><select id="md"><option value="0">Bot: Kolay</option><option value="1" selected>Bot: Orta</option><option value="2">Bot: Zor</option><option value="3">2 Kişilik</option></select><button id="nw">Yeni oyun</button><span id="sc"></span></div>
+<div id="st"></div>
+<canvas id="c" width="420" height="430"></canvas>
+<script>
+const c=document.getElementById('c'),x=c.getContext('2d'),R=6,C=7,S=60,OY=60,COL=['','#ff4d6d','#ffd23f'],ORD=[3,2,4,1,5,0,6];
+let b,turn,over,hover=3,anim=null,wl=null,sc=[0,0,0],busy=0;
+const $=i=>document.getElementById(i),mode=()=>+$('md').value;
+function rowOf(bd,k){for(let r=R-1;r>=0;r--)if(!bd[r*C+k])return r;return -1}
+function win(bd){for(let r=0;r<R;r++)for(let k=0;k<C;k++){const p=bd[r*C+k];if(!p)continue;
+ for(const[dr,dc]of[[0,1],[1,0],[1,1],[1,-1]]){const cells=[[r,k]];for(let i=1;i<4;i++){const a=r+dr*i,d=k+dc*i;if(a<0||a>=R||d<0||d>=C||bd[a*C+d]!=p)break;cells.push([a,d])}if(cells.length==4)return{p,cells}}}return null}
+function ev(bd,me){const op=3-me;let s=0;for(let r=0;r<R;r++){const v=bd[r*C+3];s+=v==me?3:v==op?-3:0}
+ for(let r=0;r<R;r++)for(let k=0;k<C;k++)for(const[dr,dc]of[[0,1],[1,0],[1,1],[1,-1]]){let m=0,o=0,e=0;for(let i=0;i<4;i++){const a=r+dr*i,d=k+dc*i;if(a<0||a>=R||d<0||d>=C){m=-9;break}const v=bd[a*C+d];v==me?m++:v==op?o++:e++}
+ if(m<0)continue;if(!o)s+=m==3?5:m==2?2:0;else if(!m)s-=o==3?6:o==2?2:0}return s}
+function mm(bd,d,a,B,mx,me){const w=win(bd);if(w)return w.p==me?1e5+d:-1e5-d;if(!d||bd.slice(0,C).every(Boolean))return ev(bd,me);
+ let best=mx?-1e9:1e9;for(const k of ORD){const r=rowOf(bd,k);if(r<0)continue;bd[r*C+k]=mx?me:3-me;const v=mm(bd,d-1,a,B,!mx,me);bd[r*C+k]=0;
+ if(mx){best=Math.max(best,v);a=Math.max(a,v)}else{best=Math.min(best,v);B=Math.min(B,v)}if(a>=B)break}return best}
+function aiPick(){const me=2,dep=[2,4,6][mode()],ok=ORD.filter(k=>rowOf(b,k)>=0);
+ if(mode()==0&&Math.random()<.3)return ok[Math.random()*ok.length|0];
+ let best=-1e9,bk=ok[0];for(const k of ok){const r=rowOf(b,k);b[r*C+k]=me;const v=mm(b,dep-1,-1e9,1e9,false,me)+Math.random()*.5;b[r*C+k]=0;if(v>best){best=v;bk=k}}return bk}
+function msg(){if(over)return;const two=mode()==3;$('st').textContent=two?(turn==1?'🔴 Kırmızı sırası':'🟡 Sarı sırası'):(turn==1?'Senin sıran 🔴':'Bot düşünüyor… 🟡');
+ $('sc').textContent=(two?'K ':'Sen ')+sc[1]+' - '+sc[2]+(two?' S':' Bot')+'  ('+sc[0]+' berabere)'}
+function reset(){b=Array(R*C).fill(0);turn=1;over=0;anim=null;wl=null;busy=0;msg()}
+function play(k){const r=rowOf(b,k);if(r<0||anim||over)return;anim={k,r,p:turn,y:0,v:2};busy=1}
+function land(){const{k,r,p}=anim;b[r*C+k]=p;anim=null;const w=win(b);
+ if(w){over=1;wl=w.cells;sc[p]++;$('st').textContent=mode()==3?(p==1?'🔴 Kırmızı kazandı!':'🟡 Sarı kazandı!'):(p==1?'Kazandın! 🎉':'Bot kazandı 🤖');$('sc').textContent=''; msg2();return}
+ if(b.slice(0,C).every(Boolean)){over=1;sc[0]++;$('st').textContent='Berabere';msg2();return}
+ turn=3-turn;msg();if(mode()<3&&turn==2)setTimeout(()=>play(aiPick()),350);else busy=0}
+function msg2(){$('sc').textContent=(mode()==3?'K ':'Sen ')+sc[1]+' - '+sc[2]+(mode()==3?' S':' Bot')+'  ('+sc[0]+' berabere)'}
+function disc(px,py,p,a){x.globalAlpha=a??1;x.fillStyle=COL[p];x.beginPath();x.arc(px,py,24,0,7);x.fill();x.fillStyle='rgba(255,255,255,.25)';x.beginPath();x.arc(px-7,py-7,8,0,7);x.fill();x.globalAlpha=1}
+function draw(){x.clearRect(0,0,420,430);
+ if(!over&&!busy)disc(hover*S+30,30,turn,.8);
+ for(let r=0;r<R;r++)for(let k=0;k<C;k++)if(b[r*C+k])disc(k*S+30,OY+r*S+30,b[r*C+k]);
+ if(anim){anim.v+=.9;anim.y+=anim.v;const ty=OY+anim.r*S+30,cy=Math.min(30+anim.y,ty);disc(anim.k*S+30,cy,anim.p);if(cy>=ty)land()}
+ x.fillStyle='#2b5cff';x.beginPath();x.roundRect(0,OY,420,R*S,16);for(let r=0;r<R;r++)for(let k=0;k<C;k++){x.moveTo(k*S+54,OY+r*S+30);x.arc(k*S+30,OY+r*S+30,24,0,7)}x.fill('evenodd');
+ if(wl){x.strokeStyle='#fff';x.lineWidth=4;const t=Date.now()/200;wl.forEach(([r,k])=>{x.globalAlpha=.6+.4*Math.sin(t);x.beginPath();x.arc(k*S+30,OY+r*S+30,27,0,7);x.stroke()});x.globalAlpha=1}
+ requestAnimationFrame(draw)}
+function col(e){const q=c.getBoundingClientRect();return Math.max(0,Math.min(C-1,Math.floor((e.clientX-q.left)/q.width*420/S)))}
+c.addEventListener('pointermove',e=>hover=col(e));
+c.addEventListener('pointerdown',e=>{hover=col(e);if(over){reset();return}if(busy||(mode()<3&&turn!=1))return;play(hover)});
+$('nw').onclick=reset;$('md').onchange=()=>{sc=[0,0,0];reset()};
+addEventListener('keydown',e=>{if(e.key=='ArrowLeft')hover=Math.max(0,hover-1);else if(e.key=='ArrowRight')hover=Math.min(C-1,hover+1);else if(e.key==' '||e.key=='Enter'){e.preventDefault();if(over)reset();else if(!busy&&(mode()==3||turn==1))play(hover)}});
+reset();draw();
+</script></body></html>

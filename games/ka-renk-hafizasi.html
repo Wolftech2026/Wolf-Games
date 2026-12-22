@@ -1,0 +1,122 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
+<title>Renk Hafızası</title>
+<meta name="description" content="Renkli düğmeler sırayla yanar ve ses çıkarır; sırayı aklında tut, aynısını tekrarla! Her turda bir renk eklenir. Klasik, Hızlı ve Ters modlar.">
+<meta name="kumbara-tur" content="Bulmaca">
+<meta name="kumbara-boyut" content="m">
+<style>
+  html,body{margin:0;height:100%;overflow:hidden;font-family:"Segoe UI",system-ui,sans-serif;user-select:none;-webkit-user-select:none;touch-action:none}
+  body{display:flex;align-items:center;justify-content:center;background:radial-gradient(circle at 50% 30%,#2a2a4a,#0a0a18)}
+  canvas{display:block;border-radius:18px;box-shadow:0 20px 50px rgba(0,0,0,.55);margin-top:34px}
+</style>
+<script>window.WG_ESC="addEventListener('keydown',function(e){if(e.code==='Escape'||e.key==='Escape'){try{parent.postMessage('wg-exit','*')}catch(_){}}},true);";addEventListener('keydown',function(e){if(e.code==='Escape'||e.key==='Escape'){try{parent.postMessage('wg-exit','*')}catch(_){}}},true);</script></head>
+<body>
+<canvas id="c"></canvas>
+<script>
+(() => {
+"use strict";
+const W = 520, H = 780, CX = 260, CY = 400, RO = 220, RI = 86;
+const cv = document.getElementById("c"), ctx = cv.getContext("2d");
+let K = 1, DPR = 1;
+function fit() {
+  DPR = Math.min(2, devicePixelRatio || 1);
+  K = Math.min((innerWidth - 16) / W, (innerHeight - 50) / H);
+  cv.width = W * K * DPR; cv.height = H * K * DPR; cv.style.width = W * K + "px"; cv.style.height = H * K + "px";
+}
+addEventListener("resize", fit); fit();
+let AC = null;
+const PADS = [
+  { name: "YEŞİL", col: "#1fa84a", lit: "#7dff9e", f: 329.63, a0: Math.PI, a1: Math.PI * 1.5, key: "1" },
+  { name: "KIRMIZI", col: "#d11f2e", lit: "#ff8a94", f: 261.63, a0: Math.PI * 1.5, a1: Math.PI * 2, key: "2" },
+  { name: "MAVİ", col: "#1f5fd0", lit: "#8ab8ff", f: 220.0, a0: 0, a1: Math.PI * 0.5, key: "4" },
+  { name: "SARI", col: "#e0b000", lit: "#fff06a", f: 164.81, a0: Math.PI * 0.5, a1: Math.PI, key: "3" }
+];
+function tone(f, d, type = "triangle", v = 0.12) {
+  if (!AC) return;
+  try { const o = AC.createOscillator(), o2 = AC.createOscillator(), g = AC.createGain(), t = AC.currentTime; o.type = type; o2.type = "sine"; o.frequency.value = f; o2.frequency.value = f * 2; const g2 = AC.createGain(); g2.gain.value = 0.25; o2.connect(g2); g2.connect(g);
+    g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(v, t + 0.02); g.gain.setValueAtTime(v, t + d - 0.05); g.gain.exponentialRampToValueAtTime(0.0001, t + d); o.connect(g); g.connect(AC.destination); o.start(t); o2.start(t); o.stop(t + d); o2.stop(t + d); } catch (e) {}
+}
+const MODES = [{ n: "KLASİK", on: 0.45, off: 0.15, rev: false }, { n: "HIZLI", on: 0.24, off: 0.08, rev: false }, { n: "TERS", on: 0.45, off: 0.15, rev: true }];
+let seq = [], input = [], mode = 0, state = "menu", phase = "", t = 0, lit = -1, litT = 0, showIdx = 0, showT = 0, best = [0, 0, 0], msg = "", wrongPad = -1, rings = [], speedUp = 1;
+try { best = JSON.parse(localStorage.getItem("renk_best") || "[0,0,0]"); } catch (e) {}
+function start(m) {
+  try { AC = AC || new (window.AudioContext || window.webkitAudioContext)(); AC.resume && AC.resume(); } catch (e) {}
+  mode = m; seq = []; state = "play"; addStep();
+}
+function addStep() { seq.push(Math.floor(Math.random() * 4)); input = []; phase = "show"; showIdx = -1; showT = 0.8; msg = "İZLE"; speedUp = Math.max(0.55, 1 - seq.length * 0.025); }
+function flash(i, d) { lit = i; litT = d; tone(PADS[i].f, d); rings.push({ i, t: 0 }); }
+function press(i) {
+  if (state !== "play" || phase !== "input") return;
+  const target = MODES[mode].rev ? seq[seq.length - 1 - input.length] : seq[input.length];
+  if (i !== target) { phase = "fail"; wrongPad = target; lit = i; litT = 0.6; tone(90, 0.8, "sawtooth", 0.12); msg = "YANLIŞ!"; setTimeout(() => { state = "over"; const sc = seq.length - 1; if (sc > best[mode]) { best[mode] = sc; try { localStorage.setItem("renk_best", JSON.stringify(best)); } catch (e) {} } }, 1300); return; }
+  flash(i, 0.25); input.push(i);
+  if (input.length === seq.length) { phase = "ok"; msg = seq.length % 5 === 0 ? "SÜPER! " + seq.length + " ADIM" : "DOĞRU!"; setTimeout(() => { if (state === "play") addStep(); }, 900); }
+}
+function update(dt) {
+  t += dt; for (const r of rings) r.t += dt * 2; rings = rings.filter(r => r.t < 1);
+  if (litT > 0) { litT -= dt; if (litT <= 0) lit = -1; }
+  if (state !== "play") return;
+  if (phase === "show") {
+    showT -= dt;
+    if (showT <= 0) {
+      showIdx++;
+      if (showIdx >= seq.length) { phase = "input"; msg = MODES[mode].rev ? "SEN: TERSİNDEN TEKRARLA" : "SEN: SIRAYLA TEKRARLA"; lit = -1; }
+      else { const M = MODES[mode]; flash(seq[showIdx], M.on * speedUp); showT = (M.on + M.off) * speedUp; }
+    }
+  }
+}
+function text(s, x, y, size, fill = "#fff", align = "center") { ctx.font = `900 ${size}px Segoe UI, sans-serif`; ctx.textAlign = align; ctx.lineJoin = "round"; ctx.strokeStyle = "#0a0a18"; ctx.lineWidth = size / 5; ctx.strokeText(s, x, y); ctx.fillStyle = fill; ctx.fillText(s, x, y); }
+function rr(x, y, w, h, r) { ctx.beginPath(); if (ctx.roundRect) ctx.roundRect(x, y, w, h, r); else ctx.rect(x, y, w, h); }
+function padPath(p, grow = 0) { const gap = 0.06; ctx.beginPath(); ctx.arc(CX, CY, RO + grow, p.a0 + gap, p.a1 - gap); ctx.arc(CX, CY, RI + 12, p.a1 - gap * 1.6, p.a0 + gap * 1.6, true); ctx.closePath(); }
+const BTN = [];
+function draw() {
+  ctx.setTransform(DPR * K, 0, 0, DPR * K, 0, 0);
+  ctx.fillStyle = "#12122a"; ctx.fillRect(0, 0, W, H);
+  BTN.length = 0;
+  text("RENK HAFIZASI", W / 2, 60, 34, "#ffd23f");
+  // gövde
+  ctx.fillStyle = "#1b1b1b"; ctx.beginPath(); ctx.arc(CX, CY, RO + 18, 0, 6.29); ctx.fill(); ctx.strokeStyle = "#3a3a4a"; ctx.lineWidth = 6; ctx.stroke();
+  PADS.forEach((p, i) => {
+    const on = lit === i;
+    if (on) { ctx.save(); ctx.shadowColor = p.lit; ctx.shadowBlur = 40; }
+    padPath(p); ctx.fillStyle = on ? p.lit : (phase === "fail" && wrongPad === i && Math.floor(t * 6) % 2 ? p.lit : p.col); ctx.fill();
+    if (on) ctx.restore();
+    padPath(p); const g = ctx.createRadialGradient(CX - 60, CY - 80, 20, CX, CY, RO); g.addColorStop(0, "rgba(255,255,255,.25)"); g.addColorStop(1, "rgba(0,0,0,.25)"); ctx.fillStyle = g; ctx.fill();
+    if (state === "play" && phase === "input") { const am = (p.a0 + p.a1) / 2; ctx.fillStyle = "rgba(255,255,255,.35)"; ctx.font = "900 16px Segoe UI"; ctx.textAlign = "center"; ctx.fillText(p.key, CX + Math.cos(am) * (RO - 34), CY + Math.sin(am) * (RO - 34) + 6); }
+  });
+  for (const r of rings) { const p = PADS[r.i]; ctx.globalAlpha = 1 - r.t; ctx.strokeStyle = p.lit; ctx.lineWidth = 4; ctx.beginPath(); ctx.arc(CX, CY, RO + 18 + r.t * 40, p.a0, p.a1); ctx.stroke(); ctx.globalAlpha = 1; }
+  // merkez
+  ctx.fillStyle = "#2a2a3a"; ctx.beginPath(); ctx.arc(CX, CY, RI, 0, 6.29); ctx.fill(); ctx.strokeStyle = "#0a0a18"; ctx.lineWidth = 8; ctx.stroke();
+  if (state !== "menu") { ctx.fillStyle = "#9aa0c8"; ctx.font = "800 12px Segoe UI"; ctx.textAlign = "center"; ctx.fillText("ADIM", CX, CY - 22); text(String(seq.length), CX, CY + 22, 44, "#ffd23f"); ctx.fillStyle = "#9aa0c8"; ctx.font = "800 11px Segoe UI"; ctx.fillText(MODES[mode].n, CX, CY + 48); }
+  if (state === "play") {
+    text(msg, W / 2, 680, 24, phase === "fail" ? "#ff6b6b" : phase === "input" ? "#fff" : "#ffd23f");
+    if (phase === "input") { const done = input.length, n = seq.length, w = Math.min(18, 300 / n); for (let k = 0; k < n; k++) { ctx.fillStyle = k < done ? "#3ccf4e" : "rgba(255,255,255,.2)"; rr(W / 2 - n * w / 2 + k * w + 2, 700, w - 4, 8, 4); ctx.fill(); } }
+    ctx.fillStyle = "#9aa0c8"; ctx.font = "800 12px Segoe UI"; ctx.textAlign = "center"; ctx.fillText("En iyi (" + MODES[mode].n + "): " + best[mode], W / 2, 740);
+  }
+  if (state === "menu" || state === "over") {
+    ctx.fillStyle = "rgba(10,10,24,.72)"; ctx.fillRect(0, 0, W, H);
+    if (state === "menu") { text("RENK", W / 2, 170, 64, "#ffd23f"); text("HAFIZASI", W / 2, 228, 48, "#fff"); ctx.fillStyle = "#dcdcf5"; ctx.font = "700 15px Segoe UI"; ctx.textAlign = "center"; ["Renkler sırayla yanar, sesini dinle.", "Aynı sırayla düğmelere bas. Her turda bir renk eklenir.", "Klavyede 1, 2, 3, 4 tuşlarını da kullanabilirsin."].forEach((l, i) => ctx.fillText(l, W / 2, 278 + i * 26)); }
+    else { text("OYUN BİTTİ", W / 2, 200, 52, "#ffd23f"); text((seq.length - 1) + " adım hatırladın", W / 2, 258, 30, "#fff"); ctx.fillStyle = "#dcdcf5"; ctx.font = "800 15px Segoe UI"; ctx.textAlign = "center"; ctx.fillText("Doğru renk " + PADS[wrongPad].name + " olacaktı  ·  En iyi: " + best[mode], W / 2, 292); }
+    MODES.forEach((M, i) => { const x = W / 2 - 110, y = 390 + i * 76; BTN.push({ x, y, w: 220, h: 60, m: i }); rr(x, y, 220, 60, 30); ctx.fillStyle = ["#3ccf4e", "#ffd23f", "#e11d2e"][i]; ctx.fill(); ctx.fillStyle = i === 1 ? "#3a2400" : "#fff"; ctx.font = "900 19px Segoe UI"; ctx.textAlign = "center"; ctx.fillText(M.n, W / 2, y + 30); ctx.font = "700 11px Segoe UI"; ctx.fillText(["normal hızda", "ışıklar çok hızlı", "sırayı tersinden gir"][i] + (best[i] ? "  ·  en iyi " + best[i] : ""), W / 2, y + 48); });
+  }
+}
+let last = performance.now();
+function loop(now) { const dt = Math.min(0.05, (now - last) / 1000); last = now; update(dt); draw(); requestAnimationFrame(loop); }
+requestAnimationFrame(loop);
+function toG(e) { const r = cv.getBoundingClientRect(); return { x: (e.clientX - r.left) / r.width * W, y: (e.clientY - r.top) / r.height * H }; }
+cv.addEventListener("pointerdown", e => {
+  const p = toG(e);
+  if (state !== "play") { for (const b of BTN) if (p.x >= b.x && p.x <= b.x + b.w && p.y >= b.y && p.y <= b.y + b.h) start(b.m); return; }
+  const dx = p.x - CX, dy = p.y - CY, d = Math.hypot(dx, dy); if (d < RI + 12 || d > RO + 10) return;
+  let a = Math.atan2(dy, dx); if (a < 0) a += Math.PI * 2;
+  const i = PADS.findIndex(q => { let a0 = q.a0, a1 = q.a1; return a >= a0 && a < a1 || (a1 === Math.PI * 2 && a >= a0); });
+  if (i >= 0) press(i);
+});
+addEventListener("keydown", e => { if (state !== "play") { if (e.code === "Enter" || e.code === "Space") start(mode); return; } const i = PADS.findIndex(p => p.key === e.key); if (i >= 0 && !e.repeat) press(i); });
+})();
+</script>
+</body>
+</html>

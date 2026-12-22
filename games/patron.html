@@ -1,0 +1,209 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Coin Patron</title>
+<style>
+:root{box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);--gold:#ffcd75}
+*{box-sizing:border-box}
+html{height:100%;scroll-padding-top:env(safe-area-inset-top,0px)}
+body{margin:0;height:100%;overflow:hidden;background:#1a1c2c;color:#f4f4f4;font-family:"Courier New",monospace;user-select:none;-webkit-user-select:none}
+.main{display:flex;gap:8px;height:100%;padding:8px}
+.left{flex:1;min-width:0;position:relative;border:4px solid #000;background:#2b1708;overflow:hidden}
+.table{position:absolute;inset:14px;border:6px solid #3d2314;background:repeating-linear-gradient(90deg,#a9683a 0 48px,#8a5030 48px 52px);box-shadow:inset 0 0 0 4px #c98a52,8px 8px 0 #000;overflow:hidden}
+.hud{position:absolute;left:12px;top:12px;background:rgba(43,23,8,.88);border:3px solid #000;padding:6px 14px;text-align:center;pointer-events:none;z-index:2}
+.ttl{color:var(--gold);font-weight:bold;letter-spacing:2px;font-size:14px;text-shadow:2px 2px 0 #000}
+.money{font-size:30px;color:var(--gold);text-shadow:2px 2px 0 #000}
+.sub{font-size:12px}
+.deco{position:absolute;left:14px;right:14px;bottom:14px;display:flex;flex-wrap:wrap;gap:14px;pointer-events:none}
+.it{position:relative;width:54px;height:54px;font-size:32px;line-height:48px;text-align:center;background:rgba(43,23,8,.55);border:3px solid #000;box-shadow:3px 3px 0 rgba(0,0,0,.4)}
+.it i{position:absolute;right:-8px;bottom:-8px;font-style:normal;font-size:13px;font-weight:bold;line-height:16px;padding:0 5px;background:#ffcd75;color:#000;border:2px solid #000}
+.it.up{background:rgba(59,93,201,.55)}
+.it.up i{background:#73eff7}
+#coin{position:absolute;left:0;top:0;width:84px;height:84px;cursor:pointer;touch-action:manipulation;z-index:5;filter:drop-shadow(6px 8px 0 rgba(0,0,0,.35))}
+#coin canvas{width:100%;height:100%;image-rendering:pixelated;display:block}
+#coin.hit canvas{animation:pop .25s}
+@keyframes pop{50%{transform:scale(1.4) rotate(20deg)}}
+.float{position:fixed;color:var(--gold);font-weight:bold;font-size:18px;text-shadow:2px 2px 0 #000;pointer-events:none;animation:up .8s forwards;z-index:9}
+@keyframes up{to{transform:translateY(-60px);opacity:0}}
+.side{width:340px;flex:none;display:flex;flex-direction:column;min-height:0}
+.tabs{display:flex;gap:8px;margin-bottom:8px}
+.tabs button{flex:1;font-family:inherit;font-weight:bold;font-size:12px;padding:12px 2px;border:4px solid #000;background:#6b3e1f;color:#fff;box-shadow:inset 3px 3px 0 #8f5530,inset -3px -3px 0 #4a2910;cursor:pointer}
+.tabs button.on{background:#d9a066;color:#000;box-shadow:inset 3px 3px 0 #f0c898,inset -3px -3px 0 #a9683a}
+.box{background:#4a2910;border:4px solid #000;box-shadow:inset 0 0 0 3px #8f5530;padding:8px}
+.sbox{flex:1;min-height:0;display:flex}
+#list{flex:1;overflow-y:auto;padding-right:2px}
+.row{display:flex;gap:8px;align-items:center;background:#2b1708;border:3px solid #000;padding:8px;margin-bottom:6px}
+.ic{font-size:28px;width:44px;height:44px;line-height:38px;text-align:center;background:#8f5530;border:3px solid #000;flex:none}
+.info{flex:1;font-size:13px}
+.info b{color:var(--gold)}
+button.buy{font-family:inherit;font-weight:bold;background:#38b764;color:#000;border:3px solid #000;box-shadow:inset -3px -3px 0 #257179;padding:8px 8px;cursor:pointer;min-width:88px}
+button.buy:disabled{background:#6b5a4a;box-shadow:none;color:#a89580;cursor:not-allowed}
+.small{text-align:center;margin-top:8px}
+.reset{background:#b13e53;color:#fff;font-family:inherit;border:3px solid #000;padding:6px 10px;cursor:pointer}
+#sc{position:fixed;inset:0;background:rgba(0,0,0,.72);display:none;align-items:center;justify-content:center;z-index:20}#sc.on{display:flex}
+.scbox{background:#4a2910;border:4px solid #000;box-shadow:inset 0 0 0 3px #8f5530;padding:14px;text-align:center;max-width:94vw}
+.sct{color:#ffcd75;font-weight:bold;margin-bottom:8px}
+.scw{position:relative;width:300px;height:130px;max-width:100%;border:4px solid #000;background:#f0c898;margin:0 auto}
+.scs{position:absolute;inset:0;display:flex;align-items:center;justify-content:space-around;font-size:48px}
+#scc{position:absolute;inset:0;width:100%;height:100%;touch-action:none;cursor:crosshair;image-rendering:pixelated}
+.scr{min-height:26px;margin:10px 0;font-weight:bold;font-size:16px;color:#fff}
+.scb{display:flex;gap:8px;justify-content:center;flex-wrap:wrap}
+@media (max-width:720px){.main{flex-direction:column}.side{width:100%;height:46%}.left{flex:1}}
+</style>
+<script>window.WG_ESC="addEventListener('keydown',function(e){if(e.code==='Escape'||e.key==='Escape'){try{parent.postMessage('wg-exit','*')}catch(_){}}},true);";addEventListener('keydown',function(e){if(e.code==='Escape'||e.key==='Escape'){try{parent.postMessage('wg-exit','*')}catch(_){}}},true);</script></head>
+<body>
+<div class="main">
+  <div class="left">
+    <div class="table" id="table">
+      <div class="hud"><div class="ttl">COIN PATRON</div><div class="money" id="money">₺0</div><div class="sub">Saniyede: <b id="ps">₺0</b> • Tık başı: <b id="pc">₺1</b></div></div>
+      <div class="deco" id="deco"></div>
+      <div id="coin"><canvas id="cv" width="10" height="10"></canvas></div>
+    </div>
+  </div>
+  <div class="side">
+    <div class="tabs"><button id="t1" class="on">🏢 İşler</button><button id="t2">⚡ Geliştirmeler</button><button id="t3">🎟️ Kazı Kazan</button></div>
+    <div class="box sbox"><div id="list"></div></div>
+    <div class="small"><button class="reset" id="reset">Sıfırla</button></div>
+  </div>
+</div>
+<script>
+const biz=[
+{n:"Limonata Tezgahı",i:"🍋",c:15,p:0.1},
+{n:"Simit Arabası",i:"🥯",c:100,p:1},
+{n:"Kafe",i:"☕",c:1100,p:8},
+{n:"Market",i:"🛒",c:12000,p:47},
+{n:"Restoran",i:"🍽️",c:130000,p:260},
+{n:"Fabrika",i:"🏭",c:1400000,p:1400},
+{n:"Banka",i:"🏦",c:20000000,p:7800},
+{n:"Uzay Şirketi",i:"🚀",c:330000000,p:44000}];
+const upg=[
+{n:"Güçlü Parmak",i:"👆",c:50,t:"click",v:1,d:"Tık başı +1"},
+{n:"Çelik Parmak",i:"🦾",c:500,t:"click",v:5,d:"Tık başı +5"},
+{n:"Altın Eldiven",i:"🧤",c:5000,t:"click",v:30,d:"Tık başı +30"},
+{n:"Reklam Kampanyası",i:"📢",c:2500,t:"mult",v:1.25,d:"Tüm gelir x1.25"},
+{n:"Menajer Ekibi",i:"👔",c:50000,t:"mult",v:1.5,d:"Tüm gelir x1.5"},
+{n:"Holding Kurmak",i:"🏛️",c:2000000,t:"mult",v:2,d:"Tüm gelir x2"}];
+let S={m:0,b:biz.map(()=>0),u:upg.map(()=>0),tab:1};
+try{const x=JSON.parse(localStorage.getItem("pp")||"null");if(x&&x.b&&x.b.length===biz.length&&x.u&&x.u.length===upg.length)S=x;}catch(e){}
+const $=id=>document.getElementById(id);
+const MAXL=10;
+S.b=S.b.map(n=>Math.min(n,MAXL));S.u=S.u.map(n=>Math.min(n,MAXL));
+const bc=i=>Math.floor(biz[i].c*Math.pow(1.15,S.b[i]));
+const uc=i=>Math.floor(upg[i].c*Math.pow(2.2,S.u[i]));
+const mult=()=>upg.reduce((m,u,i)=>u.t==="mult"?m*Math.pow(u.v,S.u[i]):m,1);
+const clickVal=()=>(1+upg.reduce((a,u,i)=>u.t==="click"?a+u.v*S.u[i]:a,0))*mult();
+const perSec=()=>biz.reduce((a,b,i)=>a+b.p*S.b[i],0)*mult();
+const f=n=>{if(n<1000)return n%1===0?""+n:(n<999.95?n.toFixed(1):"1.00B");const s=["","B","M","Mr","T","Kt"];let k=0;while(n>=999.995&&k<s.length-1){n/=1000;k++}return n.toFixed(2)+s[k]};
+// pixel coin sprite
+const spr=["...oooo...","..owwyyo..",".owyyyydo.","owyyddyydo","owyydyyydo","oyyyddyydo","oyyyyydydo",".oyyddyyo.","..oyyydo..","...oooo..."];
+const col={o:"#000",y:"#ffcd75",w:"#fff1b0",d:"#ef7d57"};
+const cx=$("cv").getContext("2d");
+spr.forEach((r,y)=>[...r].forEach((c,x)=>{if(c!=="."){cx.fillStyle=col[c];cx.fillRect(x,y,1,1)}}));
+function render(){
+  $("t1").className=S.tab===1?"on":"";$("t2").className=S.tab===2?"on":"";$("t3").className=S.tab===3?"on":"";
+  $("list").innerHTML=S.tab===1
+   ?biz.map((b,i)=>`<div class="row"><div class="ic">${b.i}</div><div class="info"><b>${b.n}</b> (Sv ${S.b[i]}/${MAXL})<br>+₺${f(b.p*mult())}/sn her biri</div><button class="buy" data-b="${i}"></button></div>`).join("")
+   :upg.map((u,i)=>`<div class="row"><div class="ic">${u.i}</div><div class="info"><b>${u.n}</b> (Sv ${S.u[i]}/${MAXL})<br>${u.d}</div><button class="buy" data-u="${i}"></button></div>`).join("");
+  if(S.tab===3)$("list").innerHTML=cardsHTML();
+  $("deco").innerHTML=biz.map((b,i)=>S.b[i]?`<div class="it">${b.i}<i>${S.b[i]}</i></div>`:"").join("")+upg.map((u,i)=>S.u[i]?`<div class="it up">${u.i}<i>${S.u[i]}</i></div>`:"").join("");
+  update();
+}
+function update(){
+  document.querySelectorAll("button.buy").forEach(btn=>{
+    const c=btn.dataset.b!==undefined?bc(+btn.dataset.b):btn.dataset.k!==undefined?cards[+btn.dataset.k].c:uc(+btn.dataset.u);
+    if(btn.dataset.b!==undefined&&S.b[+btn.dataset.b]>=MAXL){btn.disabled=true;btn.textContent="MAX";return}
+    if(btn.dataset.u!==undefined&&S.u[+btn.dataset.u]>=MAXL){btn.disabled=true;btn.textContent="MAX";return}
+    btn.disabled=S.m<c;btn.textContent="₺"+f(c);
+  });
+  $("money").textContent="₺"+f(S.m);$("ps").textContent="₺"+f(perSec());$("pc").textContent="₺"+f(clickVal());
+}
+$("list").addEventListener("click",e=>{
+  const btn=e.target.closest("button.buy");if(!btn||btn.disabled)return;
+  if(btn.dataset.b!==undefined){const i=+btn.dataset.b,c=bc(i);if(S.m>=c&&S.b[i]<MAXL){S.m-=c;S.b[i]++;}}
+  else if(btn.dataset.k!==undefined){openCard(+btn.dataset.k);return}
+  else{const i=+btn.dataset.u,c=uc(i);if(S.m>=c&&S.u[i]<MAXL){S.m-=c;S.u[i]++;}}
+  render();save();
+});
+// moving coin on the table
+const coin=$("coin"),tbl=$("table"),SZ=84;
+let px=40,py=40,vx=110,vy=80,t=0;
+function place(){coin.style.transform=`translate(${px}px,${py+Math.sin(t*6)*4}px)`}
+let lt=performance.now();
+function loop(n){
+  const d=Math.min((n-lt)/1000,.05);lt=n;t+=d;
+  const W=tbl.clientWidth-SZ-12,H=tbl.clientHeight-SZ-12;
+  px+=vx*d;py+=vy*d;
+  if(px<0){px=0;vx=Math.abs(vx)}if(px>W){px=W;vx=-Math.abs(vx)}
+  if(py<0){py=0;vy=Math.abs(vy)}if(py>H){py=H;vy=-Math.abs(vy)}
+  place();requestAnimationFrame(loop);
+}
+requestAnimationFrame(loop);
+coin.addEventListener("pointerdown",e=>{
+  e.preventDefault();
+  const v=clickVal();S.m+=v;
+  const fl=document.createElement("div");fl.className="float";fl.textContent="+₺"+f(v);
+  fl.style.left=(e.clientX-20)+"px";fl.style.top=(e.clientY-30)+"px";document.body.appendChild(fl);
+  setTimeout(()=>fl.remove(),800);
+  coin.classList.remove("hit");void coin.offsetWidth;coin.classList.add("hit");
+  const W=tbl.clientWidth-SZ-12,H=tbl.clientHeight-SZ-12;
+  px=Math.random()*W;py=Math.random()*H;
+  const a=Math.random()*6.28,sp=90+Math.random()*90;vx=Math.cos(a)*sp;vy=Math.sin(a)*sp;
+  update();
+});
+$("t1").onclick=()=>{S.tab=1;render()};
+$("t2").onclick=()=>{S.tab=2;render()};
+$("t3").onclick=()=>{S.tab=3;render()};
+$("reset").onclick=()=>{if(confirm("Tüm ilerleme silinsin mi?")){S={m:0,b:biz.map(()=>0),u:upg.map(()=>0),tab:1};save();render();}};
+function save(){try{localStorage.setItem("pp",JSON.stringify(S))}catch(e){}}
+let last=Date.now();
+setInterval(()=>{const n=Date.now(),d=(n-last)/1000;last=n;S.m+=perSec()*d;update()},100);
+// ---- Kazı Kazan ----
+const RTP=.8;
+const cn=[["Şanslı Yonca","🍀"],["Minik Kedi","🐱"],["Kırmızı Elma","🍎"],["Yıldız Tozu","⭐"],["Altın Balık","🐟"],["Gökkuşağı","🌈"],["Dolunay","🌙"],["Ateş Topu","🔥"],["Mavi Elmas","💎"],["Kral Tacı","👑"],["Sihirli Şapka","🎩"],["Kara Şimşek","⚡"],["Define Sandığı","🧰"],["Korsan Çapası","⚓"],["Ejderha","🐉"],["Roket","🚀"],["Gezegen","🪐"],["Altın Külçe","🥇"],["Büyük İkramiye","🎰"],["Milyoner","🤑"]];
+const pr=[20,40,80,150,300,600,1200,2500,5000,10000,25000,50000,100000,250000,500000,1000000,2500000,5000000,10000000,25000000];
+const cards=cn.map((x,i)=>{const r=1.25*Math.pow(40,i/19),z=Math.round(pr[i]*r);return{n:x[0],i:x[1],c:pr[i],z:z,r:r,p:Math.min(.95,RTP/(z/pr[i]))}});
+const lab=k=>k.r<2?Math.round(k.r*4)+"/4":Math.round(k.r)+"/1";
+function cardsHTML(){return cards.map((k,i)=>`<div class="row"><div class="ic">${k.i}</div><div class="info"><b>${k.n}</b><br>Ödeme ${lab(k)} • Şans %${k.p>=.1?Math.round(k.p*100):(k.p*100).toFixed(1)}<br>Ödül: <b>₺${f(k.z)}</b></div><button class="buy" data-k="${i}"></button></div>`).join("")}
+const sc=document.createElement("div");sc.id="sc";
+sc.innerHTML='<div class="scbox"><div class="sct" id="sct"></div><div class="scw"><div class="scs" id="scs"></div><canvas id="scc" width="300" height="130"></canvas></div><div class="scr" id="scr"></div><div class="scb"><button class="reset" id="sca" style="background:#3b5dc9">Hepsini Aç</button><button class="reset" id="scn" style="background:#38b764;color:#000">Tekrar Al</button><button class="reset" id="scx">Kapat</button></div></div>';
+document.body.appendChild(sc);
+const cvs=$("scc"),g=cvs.getContext("2d");
+let cur=null,done=true,down=false,cnt=0;
+if(S.pend>0){S.m+=S.pend;S.pend=0;}
+function cover(){g.globalCompositeOperation="source-over";g.clearRect(0,0,300,130);for(let y=0;y<130;y+=10)for(let x=0;x<300;x+=10){g.fillStyle=((x+y)/10)%2?"#b4bac0":"#8b9197";g.fillRect(x,y,10,10)}g.fillStyle="#222";g.font="bold 18px Courier New";g.textAlign="center";g.fillText("KAZI!",150,72)}
+function openCard(i){
+  const k=cards[i];if(!done||S.m<k.c)return;
+  S.m-=k.c;const win=Math.random()<k.p;S.pend=win?k.z:0;cur={i:i};done=false;cnt=0;
+  let s;
+  if(win)s=[k.i,k.i,k.i];
+  else{const pool=cn.map(x=>x[1]).filter(e=>e!==k.i);s=[0,1,2].map(()=>pool[Math.floor(Math.random()*pool.length)]);if(s[0]===s[1]&&s[1]===s[2])s[2]=k.i}
+  $("scs").innerHTML=s.map(e=>`<span>${e}</span>`).join("");
+  $("sct").textContent=k.n+" • ₺"+f(k.c);
+  $("scr").textContent="Kazı, 3 aynı sembolü bul!";
+  cover();sc.classList.add("on");update();save();
+}
+function reveal(){
+  if(done)return;done=true;g.clearRect(0,0,300,130);
+  if(S.pend>0){S.m+=S.pend;$("scr").textContent="KAZANDIN! +₺"+f(S.pend)}else $("scr").textContent="Olmadı, bir daha dene!";
+  S.pend=0;save();update();
+}
+function scratch(e){
+  if(done)return;const r=cvs.getBoundingClientRect();
+  const x=(e.clientX-r.left)*300/r.width,y=(e.clientY-r.top)*130/r.height;
+  g.globalCompositeOperation="destination-out";g.beginPath();g.arc(x,y,14,0,6.3);g.fill();
+  if(++cnt%6===0)check();
+}
+function check(){if(done)return;const d=g.getImageData(0,0,300,130).data;let c=0,t=0;for(let i=3;i<d.length;i+=160){t++;if(d[i]===0)c++}if(c/t>.5)reveal()}
+cvs.addEventListener("pointerdown",e=>{down=true;try{cvs.setPointerCapture(e.pointerId)}catch(x){}scratch(e)});
+cvs.addEventListener("pointermove",e=>{if(down)scratch(e)});
+cvs.addEventListener("pointerup",()=>{down=false;check()});
+$("sca").onclick=reveal;
+$("scn").onclick=()=>{if(!done)return;if(S.m<cards[cur.i].c){$("scr").textContent="Paran yetmiyor!";return}openCard(cur.i)};
+$("scx").onclick=()=>{reveal();sc.classList.remove("on")};
+setInterval(save,5000);
+render();
+</script>
+</body>
+</html>
